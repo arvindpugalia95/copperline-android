@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the APK on a virtual phone, plays for a while, takes pictures and fails if play does not start, the picture is blank or the app has died.
 set -x
+ADB=$(which adb); adb(){ timeout 90 $ADB "$@"; }
 mkdir -p shots
 A=com.arvind.copperline; L=com.google.android.apps.nexuslauncher
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -39,11 +40,8 @@ hold 800 860 300; hold 912 800 9000; shot 4-swing
 hold 912 800 12000; shot 5-swing
 adb shell input keyevent BACK; sleep 12; shot 6-pause
 keep(){ adb logcat -d | grep -E " Copperline:|FATAL|ANR in|Fatal signal|Process $A" | tail -60 >> shots/log.txt; }
-# Second visit: the flying hero
-keep; adb shell am force-stop $A; adb logcat -c; open_
-wait_ready
-for i in $(seq 20); do sleep 8; shot t0-menu; python3 /tmp/drawn.py shots/t0-menu.png && break; done
-for i in 1 2 3 4; do hold 240 767 150; sleep 12; log "start titan" && break; done
+# Then the flying hero, by way of the main menu
+for i in 1 2 3; do hold 200 790 150; sleep 8; shot t0-menu; hold 240 767 150; sleep 12; log "start titan" && break; done
 sleep 25; shot t1-ashgar
 hold 804 876 9000; shot t2-hover
 hold 926 422 9000; shot t3-beams
