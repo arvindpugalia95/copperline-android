@@ -34,8 +34,8 @@ function frameA(m,D,Q,b){const o=0;let dx=D[b],dy=D[b+1],dz=D[b+2],hx=Q[b],hy=Q[
 
 
 // ------------------------------------------------------------------ geometry builder
-function builder(sk){const P=[],N=[],UV=[],BI=[],BW=[],SV=[],I=[];
-  const reg=(k,s,t)=>{const [x,y,w,h]=RG[k],p=3;return[(x+p+cl(s)*(w-2*p))/1024,(y+p+cl(t)*(h-2*p))/1024]};
+function builder(sk,RGN=RG,SX=1024,SY=1024){const P=[],N=[],UV=[],BI=[],BW=[],SV=[],I=[];
+  const reg=(k,s,t)=>{const [x,y,w,h]=RGN[k],p=3;return[(x+p+cl(s)*(w-2*p))/SX,(y+p+cl(t)*(h-2*p))/SY]};
   const wt=w=>{const e=Object.entries(w).filter(q=>q[1]>.004).sort((a,b)=>b[1]-a[1]).slice(0,4);let s=0;for(const q of e)s+=q[1];for(let i=0;i<4;i++){BI.push(e[i]?+e[i][0]:0);BW.push(e[i]?e[i][1]/s:0)}};
   // grid of points; closes seams by welding normals on equal positions
   function grid(nu,nv,f,{k,slot,v=0,w,flip=false,dbl=false,uv,oc,inside}){const base=P.length/3,tri=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const p=f(i/nu,j/nv,i,j);P.push(p[0],p[1],p[2]);const q=uv?uv(i/nu,j/nv):[i/nu,j/nv],t=reg(k,q[0],q[1]);UV.push(t[0],t[1]);wt(w(p[0],p[1],p[2],i/nu,j/nv));SV.push(slot,v)}
@@ -76,6 +76,9 @@ function mul(o,a,b){for(let c=0;c<3;c++){const x=b[c*3],y=b[c*3+1],z=b[c*3+2];o[
 const EP=new Float64Array(3),WP=new Float64Array(3);
 /** Two-bone reach: from a to t, lengths l1 l2, elbow towards pole. Writes EP (joint) and WP (end). */
 function ik(ax,ay,az,tx,ty,tz,l1,l2,px,py,pz){let dx=tx-ax,dy=ty-ay,dz=tz-az,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-5;const D=cl(d,abs(l1-l2)+.06,(l1+l2)*.9985);dx/=d;dy/=d;dz/=d;const c=(l1*l1+D*D-l2*l2)/(2*l1*D),x=l1*cl(c,-1,1),h=Math.sqrt(max(0,l1*l1-x*x));let k=px*dx+py*dy+pz*dz;px-=k*dx;py-=k*dy;pz-=k*dz;k=1/(Math.sqrt(px*px+py*py+pz*pz)||1);
+  EP[0]=ax+dx*x+px*k*h;EP[1]=ay+dy*x+py*k*h;EP[2]=az+dz*x+pz*k*h;WP[0]=ax+dx*D;WP[1]=ay+dy*D;WP[2]=az+dz*D}
+const IA=new Float64Array(11);
+function ikA(){const ax=IA[0],ay=IA[1],az=IA[2],tx=IA[3],ty=IA[4],tz=IA[5],l1=IA[6],l2=IA[7];let px=IA[8],py=IA[9],pz=IA[10];let dx=tx-ax,dy=ty-ay,dz=tz-az,d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-5;const D=cl(d,abs(l1-l2)+.06,(l1+l2)*.9985);dx/=d;dy/=d;dz/=d;const c=(l1*l1+D*D-l2*l2)/(2*l1*D),x=l1*cl(c,-1,1),h=Math.sqrt(max(0,l1*l1-x*x));let k=px*dx+py*dy+pz*dz;px-=k*dx;py-=k*dy;pz-=k*dz;k=1/(Math.sqrt(px*px+py*py+pz*pz)||1);
   EP[0]=ax+dx*x+px*k*h;EP[1]=ay+dy*x+py*k*h;EP[2]=az+dz*x+pz*k*h;WP[0]=ax+dx*D;WP[1]=ay+dy*D;WP[2]=az+dz*D}
 
 // ------------------------------------------------------------------ ragdoll: 16 points, Verlet
@@ -151,7 +154,7 @@ function buildUnit(sk,lod){const o=UT,B=builder(sk),{gA,gL,gT}=o,J=sk.J,hp=sk.hi
 const Mt=(x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz,'YXZ')),new T.Vector3(sx,sy,sz));
 const CREAM='#ddd0b2',GREEN='#2f5a48',DGREEN='#21402f',DARK='#1d1d20',STEEL='#77736c',AMBER='#ffa03c',RUB='#17161a',RUST='#8a4a2a',GLAS='#3a4a52';
 const PAINT=[.42,.12,0,0],METAL=[.42,.8,0,0],MATTE=[.85,.05,0,0],GLASS=[.10,.85,0,0],GLOW=e=>[.5,0,e,0],BLINK=(e,p)=>[.5,0,e,p];
-class Rig{constructor(){this.p=[];this.c=[];this.m=[];this.b=[];this.g=[];this.gid=0;this.pv=[];this.col=new T.Color()}
+export class Rig{constructor(){this.p=[];this.c=[];this.m=[];this.b=[];this.g=[];this.gid=0;this.pv=[];this.col=new T.Color()}
   pivot(b,x,y,z){this.pv[b]=[x,y,z];return this}
   /** adds a three.js geometry. fn(x,y,z,nx,ny,nz) may return another colour for a face */
   add(geo,M,part,color,pm=PAINT,fn){const g=geo.index?geo.toNonIndexed():geo,a=g.attributes.position,v=new T.Vector3(),flip=M&&M.determinant()<0;this.gid++;const q=[0,0,0,0,0,0,0,0,0];let pc=null,keep=0;const same=(i,j)=>abs(a.getX(i)-a.getX(j))+abs(a.getY(i)-a.getY(j))+abs(a.getZ(i)-a.getZ(j))<1e-5;const pair=i=>{if(i%6||i+6>a.count)return false;let n=0;for(let x=0;x<3;x++)for(let y=3;y<6;y++)if(same(i+x,i+y))n++;return n===2};for(let i=0;i<a.count;i+=3){if(i%6===0)keep=0;for(let k=0;k<3;k++){const j=flip?2-k:k;v.fromBufferAttribute(a,i+j);M&&v.applyMatrix4(M);q[k*3]=v.x;q[k*3+1]=v.y;q[k*3+2]=v.z}
@@ -191,8 +194,8 @@ function carGeo(){const R=new Rig(),W=.93;for(let i=0;i<7;i++)R.pivot(i,0,0,0);
   R.skin([s(-2.36,.70,.42,.62,.74,.02),s(-2.30,.80,.34,.62,.82),s(-2.05,.885,.27,.64,.90),s(-1.4,W,.24,.66,.93),s(-.6,W,.23,.66,.92,.03),s(1.0,W,.23,.66,.93,.07),s(1.6,.90,.24,.655,.90,.085),s(2.05,.84,.28,.63,.84,.08),s(2.26,.74,.36,.60,.77,.05),s(2.33,.62,.42,.58,.70,.02)],null,0,CREAM,PAINT,live);
   // cabin: glass band with cream roof and pillars
   const c=(z,wb,wt,y,cr)=>({z,p:[[0,.9],[wb,.9],[lerp(wb,wt,.5)+.012,lerp(.9,y,.5)],[wt+.02,y-.075],[wt*.86,y-.012],[wt*.4,y+cr],[0,y+cr*1.2]]});
-  R.skin([c(-1.75,.72,.60,.93,.0),c(-1.12,.80,.62,1.38,.03),c(-.7,.82,.655,1.455,.035),c(-.05,.83,.665,1.47,.035),c(.38,.82,.64,1.44,.03),c(1.06,.77,.60,.95,.0)],null,0,CREAM,PAINT,(x,y,z,nx,ny,nz)=>y>.935&&y<1.40&&ny<.86&&!(abs(z+.42)<.07&&abs(nx)>.5)?[GLAS,GLASS]:CREAM);
-  for(const q of[1,-1]){R.rod([q*.785,.93,.98],[q*.64,1.425,.37],.026,6,0,CREAM,PAINT);R.rod([q*.785,.93,-1.62],[q*.63,1.385,-1.08],.032,6,0,CREAM,PAINT);R.rod([q*.822,.92,-.42],[q*.665,1.44,-.38],.028,6,0,CREAM,PAINT);
+  R.skin([c(-1.75,.72,.60,.93,.0),c(-1.12,.80,.62,1.38,.03),c(-.70,.82,.655,1.455,.035),c(-.46,.825,.66,1.46,.035),c(-.34,.826,.662,1.463,.035),c(-.05,.83,.665,1.47,.035),c(.38,.82,.64,1.44,.03),c(1.06,.77,.60,.95,.0)],null,0,CREAM,PAINT,(x,y,z,nx,ny,nz)=>y>.935&&y<1.40&&ny<.86&&!(abs(z+.40)<.05&&abs(nx)>.5)?[GLAS,GLASS]:CREAM);
+  for(const q of[1,-1]){const P=(z0,x0,y0,z1,x1,y1,w)=>{const V=[],d=.012*q,a=[q*x0+d,y0,z0-w],b=[q*x0+d,y0,z0+w],c=[q*x1+d,y1,z1+w*.8],e=[q*x1+d,y1,z1-w*.8];q>0?V.push(...a,...e,...b,...b,...e,...c):V.push(...a,...b,...e,...b,...c,...e);const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(V,3));R.add(g,null,0,CREAM,PAINT)};P(1.02,.775,.945,.36,.655,1.375,.05);P(-1.70,.725,.94,-1.10,.63,1.33,.07);
     // fenders over the wheels
     for(const z of[1.42,-1.42]){R.add(new T.TorusGeometry(.405,.075,4,9,PI*1.06),Mt(q*.875,.35,z,0,PI/2,0,1,1,1.5).multiply(Mt(0,0,0,0,0,-.09)),0,GREEN,PAINT);R.cyl(.385,.385,.07,12,Mt(q*.905,.35,z,0,0,PI/2),0,'#0c0c0e',MATTE)}
     R.ball(.105,9,Mt(q*.56,.675,2.275,0,0,0,1,1,.62),0,'#fff0c8',GLOW(1.6));R.add(new T.TorusGeometry(.108,.018,4,10),Mt(q*.56,.675,2.29),0,STEEL,METAL);R.box(.20,.075,.05,.015,Mt(q*.56,.665,-2.345),0,'#ff3a20',GLOW(1.1));
@@ -234,7 +237,7 @@ function tankGeo(){const R=new Rig();R.pivot(0,0,0,0).pivot(1,0,1.52,-.35).pivot
 // ---- helicopter: a tubby glass-nosed gunship with twin tail booms and a ducted fan between them
 function heliGeo(){const R=new Rig();R.pivot(0,0,0,0).pivot(1,0,1.66,.1).pivot(2,0,.42,-4.05).pivot(3,0,-1.02,1.75).pivot(4,0,-1.0,.7);
   const s=(z,w,yb,yt,k=1)=>{const m=(yb+yt)/2,h=(yt-yb)/2;const p=[];for(let i=0;i<=8;i++){const a=-PI/2+i/8*PI,c=cos(a),d=sin(a);p.push([Math.pow(c,.8)*w*(d<0?1:.94),m+Math.sign(d)*Math.pow(abs(d),.85)*h])}p[0][0]=0;p[8][0]=0;return{z,p}};
-  R.skin([s(2.62,.10,-.22,-.02),s(2.5,.42,-.50,.26),s(2.1,.78,-.82,.66),s(1.5,.98,-.98,1.0),s(.7,1.06,-1.02,1.16),s(-.4,1.05,-1.0,1.18),s(-1.3,.88,-.80,1.10),s(-2.0,.55,-.35,.95),s(-2.35,.25,.05,.75)],null,0,GREEN,PAINT,(x,y,z,nx,ny,nz)=>z>.95&&y>-.42&&!(abs(x)<.05&&y>0)?(z>1.42&&z<1.62?CREAM:[GLAS,GLASS]):y<-.42?CREAM:y<-.30&&z<1?AMBER:GREEN);
+  R.skin([s(2.62,.10,-.22,-.02),s(2.5,.42,-.50,.26),s(2.1,.78,-.82,.66),s(1.5,.98,-.98,1.0),s(.7,1.06,-1.02,1.16),s(-.4,1.05,-1.0,1.18),s(-1.3,.88,-.80,1.10),s(-2.0,.55,-.35,.95),s(-2.35,.25,.05,.75)],null,0,GREEN,PAINT,(x,y,z,nx,ny,nz)=>z>.95&&y>-.42?(z>1.42&&z<1.62?CREAM:[GLAS,GLASS]):y<-.42||y>.78?CREAM:y<-.30&&z<1?AMBER:'#4c8468');
   for(const x of[-1,1])R.box(.05,.75,.95,.02,Mt(x*1.045,.25,.12),0,x?DGREEN:GREEN,PAINT,(a,b,c,nx)=>b>.22&&abs(nx)>.8?[GLAS,GLASS]:0);
   // engine housing and mast
   R.box(1.0,.5,1.9,.18,Mt(0,1.25,-.4),0,DGREEN,PAINT);for(const q of[1,-1]){R.cyl(.24,.2,.5,12,Mt(q*.42,1.28,.62,PI/2),0,DARK,METAL);R.cyl(.17,.2,.5,12,Mt(q*.45,1.28,-1.45,PI/2-.2,q*-.25),0,RUST,METAL);
@@ -286,3 +289,4 @@ function robotGeo(){const R=new Rig(),{hip,hx,th,sh,an,shY,shX,ua,fa}=RB,el=shY-
     else{ // crane claw: three curved fingers
       R.cyl(.55,.75,.5,14,Mt(x,wr,0),H,STEEL,METAL);for(let i=0;i<3;i++){const a=i*2.094,M=Mt(x,wr-.15,0,0,a);R.box(.42,.9,.36,.1,M.clone().multiply(Mt(0,-.35,.62,-.55)),H,AMBER,PAINT);R.box(.36,.95,.32,.1,M.clone().multiply(Mt(0,-1.05,.82,.25)),H,DGREEN,PAINT);R.box(.28,.55,.22,.06,M.clone().multiply(Mt(0,-1.62,.55,.85)),H,STEEL,METAL)}}
     // legs: thigh, shin with piston, three-toed foot
+    const lx=q*hx,TH=9+s,SH=11+s,FT=13+s;R.cyl(.78,.78,1.0,16,Mt(lx+q*.1,hip,0,0,0,PI/2),TH,DGREEN,PAINT);R.box(1.05,th-.7,1.15,.25,Mt(lx,hip-th/2,0),TH,GREEN,PAINT);R.box(.8,th-1.5,.22,.08,Mt(lx,hip-th/2,.62),TH,CREAM,PAINT);R.rod([lx+q*.62,hip-.5,-.35],[lx+q*.62,kn+.45,-.3],.15,8,TH,STEEL,METAL);
