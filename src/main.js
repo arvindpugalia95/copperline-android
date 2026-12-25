@@ -49,7 +49,8 @@ function droneStrike(dt){const I=input.now,s=G.strike;const d=drone.pos.distance
   if(I.attackP&&G.reach&&(P.mode==='air'||P.mode==='swing'||P.mode==='perch'||P.mode==='ground')){if(P.mode==='swing')PL.release(false);G.strike={t:0,dur:cl(d/48,.14,.4),from:P.pos.clone()};P.mode='air';P.atk={id:'kick',t:0,dur:.5,hitT:G.strike.dur,air:true};sfx('fire',1);sfx('whoosh',.8);return true}return false}
 
 // ---------- missions
-const hud=createHud(store,{start,resume,menu,restart(){start(G.mode)},setting,pause,ui:k=>{A.initAudio();A.sfx(k==='ok'?'uiOk':k==='punch'?'uiPunch':'ui',1)}});
+import {openSetup} from './padsetup.js';
+const hud=createHud(store,{start,resume,padsetup(){if(G.state==='play')pause();openSetup(input)},menu,restart(){start(G.mode)},setting,pause,ui:k=>{A.initAudio();A.sfx(k==='ok'?'uiOk':k==='punch'?'uiPunch':'ui',1)}});
 function nextArena(){let best=null,bd=1e9;for(const a of city.arenas){if(a===G.arena||G.seen.has(a))continue;const d=Math.abs(Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-190);if(d<bd){bd=d;best=a}}if(!best){G.seen.clear();best=city.arenas[Math.random()*city.arenas.length|0]}G.arena=best;G.seen.add(best);G.stage='go'}
 function start(mode){console.info('start '+mode);A.initAudio();foes.clear();drone.stop();Object.assign(G,{mode,state:'play',time:0,combo:0,comboT:0,comboBest:0,score:0,swings:0,tricks:0,chainBest:0,topSpeed:0,wave:0,arena:null,seen:new Set(),stage:'',crit:0,lost:0,slam:false,buf:null,strike:null,over:0,slow:0,ts:1,tut:0,tutT:0,left:180});P.hp=100;P.dead=false;P.frozen=false;P.chain=0;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=cy.yaw=s.yaw;cy.pitch=-.12;cy.snap=true;
   const ti=mode==='titan';hero.setVisible(!ti);if(ti)TM.start();else TM.stop();if(mode==='fight'){G.wave=1;nextArena()}if(mode==='chase'){drone.start(P);hud.toast('Catch the drone','Get close, then attack')}A.music(mode);hud.screen('play',{mode});input.releaseAll()}
