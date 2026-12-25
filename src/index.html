@@ -86,9 +86,9 @@ button:active{filter:brightness(1.12)}
 
 /* ---- settings ---- */
 .pagehead{display:flex;align-items:center;gap:16px;height:44px}
-.set{display:grid;gap:0;width:min(620px,100%);margin-top:clamp(4px,2vh,12px)}
-.sr{display:grid;grid-template-columns:170px 1fr;align-items:center;min-height:clamp(46px,13.2vh,54px);padding:0 14px;width:100%;border-bottom:1px solid rgba(245,232,208,.16)}
-.sr:last-child{border-bottom:0}
+.set{display:grid;grid-auto-flow:column;grid-template:repeat(4,auto)/1fr 1fr;column-gap:20px;width:min(880px,100%);margin-top:clamp(8px,2.6vh,14px)}
+.sr{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;min-height:clamp(48px,17vh,70px);padding:0 10px;width:100%;border-bottom:1px solid rgba(245,232,208,.16)}
+.sr:nth-child(4n){border-bottom:0}
 .sr.sel{background:#3a2621}
 body[data-source=touch] .sr.sel{background:none}
 .sr .lb{font-size:17px}
@@ -99,7 +99,7 @@ body[data-source=touch] .sr.sel{background:none}
 .sl i{position:absolute;left:0;top:20px;height:4px;background:var(--cop)}
 .sl u{position:absolute;top:11px;width:12px;height:22px;margin-left:-6px;background:var(--bone)}
 .sg{display:flex;gap:4px}
-.sg button{min-width:58px;height:44px;padding:0 13px;text-align:center;font-size:15px;color:var(--bone2);position:relative}
+.sg button{min-width:52px;height:44px;padding:0 11px;text-align:center;font-size:15px;color:var(--bone2);position:relative}
 .sg button::after{content:"";position:absolute;left:8px;right:8px;bottom:5px;height:3px;background:transparent}
 .sg button.on{color:var(--bone)}.sg button.on::after{background:var(--cop)}
 .sr small{display:block;font-size:13px;color:var(--bone2);line-height:1.15}
@@ -116,7 +116,8 @@ body[data-source=touch] .sr.sel{background:none}
 .keys{display:grid;grid-template-columns:1fr 1fr;column-gap:36px;height:100%;align-content:center;max-width:800px;margin:0 auto}
 .keys p{display:flex;align-items:center;gap:14px;min-height:clamp(38px,11.6vh,46px);border-bottom:1px solid rgba(245,232,208,.16)}
 .keys p>span:first-child{min-width:112px;display:flex;gap:4px;align-items:center}
-#cbody .ash{column-gap:30px}
+#cbody .ash{column-gap:30px;row-gap:0}
+.ash .foot{color:var(--bone2);font-size:15px;line-height:1.3;padding-top:9px}
 .ash p{gap:10px}.ash p>span:first-child{min-width:96px}.ash p>span:last-child{margin-left:auto;display:flex;gap:5px;flex:none}
 .ash .key{color:var(--bone);background:none;box-shadow:inset 0 0 0 1.5px rgba(245,232,208,.6)}
 .keys svg{width:24px;height:24px;color:var(--lit)}
@@ -214,6 +215,15 @@ body[data-source=touch] #pz{display:grid}
 #hud.titan #sp .g path{stroke:#ffb347}
 body[data-source=touch] #hud.titan #cb{right:calc(var(--R) + 92px)}
 
+#lk svg{overflow:visible}
+#lk path{display:none;vector-effect:non-scaling-stroke}
+#lk .dk{stroke:rgba(24,14,14,.88);stroke-width:7}
+#lk .ho{stroke-width:3.2;stroke:var(--bone)}
+#lk.car .ho{stroke:#ffc04d}#lk.foe .ho{stroke:#ff7a4d}
+#lk.person .p,#lk.car .a,#lk.foe .f{display:block}
+#lk .h{stroke:none}#lk .b{fill:rgba(24,14,14,.88)}#lk rect.f{fill:var(--bone)}#lk.car rect.f{fill:#ffc04d}#lk.foe rect.f{fill:#ff7a4d}
+body[data-boost] #sp{background:rgba(var(--soot),.9);box-shadow:inset 0 -3px 0 #ffb347}
+
 /* ---- touch controls ---- */
 #touch{position:absolute;inset:0;z-index:2;display:none;pointer-events:none}
 body[data-screen=play][data-source=touch] #touch{display:block}
@@ -221,6 +231,7 @@ body[data-screen=play][data-source=touch] #touch{display:block}
 .tb svg{width:23px;height:23px}.tb b{font:600 13px/1 var(--text)}
 .tb.off{opacity:0}
 .tb.on{background:var(--bone);color:var(--ink)}
+.tb.lock{background:#ffb347;color:#2a0f08}
 .s0{width:108px;height:108px;right:calc(var(--R) + 6px);bottom:calc(var(--B) + 8px);box-shadow:inset 0 0 0 3px var(--cop),inset 0 0 0 7px rgba(var(--soot),.6),inset 0 0 0 8px rgba(255,176,106,.6)}
 .s0 svg{width:38px;height:38px}.s0 b{font-size:17px}
 .s1{width:70px;height:70px;right:calc(var(--R) + 126px);bottom:calc(var(--B) + 4px)}
@@ -258,6 +269,7 @@ body[data-screen=play][data-source=touch] #touch{display:block}
   <div id="tl"><div id="hp" class="plate"><span>Health</span><div><i></i></div></div><div id="obj" class="plate" hidden></div></div>
   <div id="tc"><div id="al" class="plate" hidden><span>Alert</span></div><div id="wv" class="plate" hidden></div><div id="dr" class="plate" hidden><span>Drone</span><div><i></i></div></div><div id="ts" class="plate"><b></b><span></span></div><div id="ht" class="plate"></div></div>
   <div id="tr"><div id="sc" class="plate" hidden></div><div id="dm" class="plate" hidden>Damage in crowns<b></b></div><button id="pz" class="plate" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M6 3v14M14 3v14"/></svg></button></div>
+  <div id="lk" class="mk" hidden><svg width="1" height="1"><g class="c"><path class="p dk" d="M0 13C0 5 4 1 11 0"/><path class="p ho" d="M0 13C0 5 4 1 11 0"/><path class="a dk" d="M0 9V3L3 0H15"/><path class="a ho" d="M0 9V3L3 0H15"/><path class="f dk" d="M0 17V6L6 0H17M10 10L14.5 14.5"/><path class="f ho" d="M0 17V6L6 0H17M10 10L14.5 14.5"/></g><g class="c"><path class="p dk" d="M0 13C0 5 4 1 11 0"/><path class="p ho" d="M0 13C0 5 4 1 11 0"/><path class="a dk" d="M0 9V3L3 0H15"/><path class="a ho" d="M0 9V3L3 0H15"/><path class="f dk" d="M0 17V6L6 0H17M10 10L14.5 14.5"/><path class="f ho" d="M0 17V6L6 0H17M10 10L14.5 14.5"/></g><g class="c"><path class="p dk" d="M0 13C0 5 4 1 11 0"/><path class="p ho" d="M0 13C0 5 4 1 11 0"/><path class="a dk" d="M0 9V3L3 0H15"/><path class="a ho" d="M0 9V3L3 0H15"/><path class="f dk" d="M0 17V6L6 0H17M10 10L14.5 14.5"/><path class="f ho" d="M0 17V6L6 0H17M10 10L14.5 14.5"/></g><g class="c"><path class="p dk" d="M0 13C0 5 4 1 11 0"/><path class="p ho" d="M0 13C0 5 4 1 11 0"/><path class="a dk" d="M0 9V3L3 0H15"/><path class="a ho" d="M0 9V3L3 0H15"/><path class="f dk" d="M0 17V6L6 0H17M10 10L14.5 14.5"/><path class="f ho" d="M0 17V6L6 0H17M10 10L14.5 14.5"/></g><g class="h"><rect class="b" x="-1.5" y="-1.5" height="8"/><rect class="f" height="5"/></g></svg></div>
   <div id="cr" hidden><svg viewBox="0 0 84 84"><g class="hr"><circle class="dk" cx="42" cy="42" r="33" pathLength="100" transform="rotate(135 42 42)" stroke-dasharray="75 100"/><circle class="bg" cx="42" cy="42" r="33" pathLength="100" transform="rotate(135 42 42)" stroke-dasharray="75 100"/><circle class="fg" cx="42" cy="42" r="33" pathLength="100" transform="rotate(135 42 42)" stroke-dasharray="0 100"/></g><g class="t" style="transform-origin:42px 42px"><path class="dk" d="M42 23v8M42 53v8M23 42h8M53 42h8"/><path class="tk1" d="M42 23v8M42 53v8M23 42h8M53 42h8"/></g><circle class="pt" cx="42" cy="42" r="3"/></svg><p class="plate" hidden></p></div>
   <div id="cb" class="plate" hidden><b></b><span>hits</span></div>
   <div id="sp" class="plate"><svg class="g" viewBox="0 0 168 22"><path/><circle cy="9" cx="14" r="3"/><circle cy="9" cx="154" r="3"/></svg><p><b></b><span>km/h</span><b></b><span>m up</span></p></div>
