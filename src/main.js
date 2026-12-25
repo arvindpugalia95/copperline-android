@@ -11,7 +11,7 @@ let auth=null;const sfx=(n,v=1,p,opt)=>{let pan=0,k=1;if(p&&p.isVector3){const d
 const input=createInput($('c'),store),fx=view.fx;
 
 // ---------- player events: sound, rumble, dust
-const E={fire(){sfx('fire',.8);input.rumble(.1,.3,40)},miss(){sfx('miss',.7);if(G.mode!=='menu'&&G.time-G.missHint>6){G.missHint=G.time;hud.toast('','No wall in reach')}},attach(j){sfx('attach',.8);input.rumble(.35+cl(j/30)*.4,.3,70);G.shake=Math.max(G.shake,cl(j/40)*.35);fx.spark(P.anchor,V(0,-1,0),8)},release(l){sfx('release',.7);G.swings++;G.chainBest=Math.max(G.chainBest,P.chain)},jump(v){sfx('jump',.6)},
+const E={fire(){sfx('fire',.8);input.rumble(.1,.3,40)},miss(){sfx('miss',.7);if(G.mode!=='menu'&&G.time-G.missHint>6){G.missHint=G.time;hud.toast('','No wall in reach')}},attach(j){sfx('attach',.8);input.rumble(.35+cl(j/30)*.4,.3,70);G.shake=Math.max(G.shake,cl(j/40)*.35);fx.spark(P.anchor,V(0,-1,0),8)},release(l){sfx('release',.7);if(P.flow){cy.kick=l?13:7;sfx('whoosh',l?.7:.35);if(l)input.rumble(.5,.4,90)}G.swings++;G.chainBest=Math.max(G.chainBest,P.chain)},jump(v){sfx('jump',.6)},
   land(v){if(v>16){sfx('landHard',1);input.rumble(1,.6,180);G.shake=Math.max(G.shake,cl(v/45)*.8);fx.dust(tmp.copy(P.pos).setY(P.pos.y-HIP),22,v*.16)}else{sfx('land',cl(v/12,.15,.8));if(v>5)fx.dust(tmp.copy(P.pos).setY(P.pos.y-HIP),7,1.6)}if(G.slam){G.slam=false;slamHit()}},step(v){sfx('step',cl(v/14,.2,.7),null,P.mode==='wall'?'metal':'stone')},zip(){sfx('zip',.9);input.rumble(.3,.5,90)},wall(){sfx('land',.4)},trick(){sfx('trick',.7);G.tricks++;G.score+=25},bump(v){sfx('landHard',.7);input.rumble(.8,.5,140);G.shake=Math.max(G.shake,.5)},wrap(){sfx('attach',.35)},dodge(){sfx('dodge',.8)}};
 {let best=null,bs=-1;const o={},d=new T.Vector3(),p0=new T.Vector3(),B=[];for(let x=-200;x<=200;x+=20)for(let z=-200;z<=200;z+=20){city.near(x,z,1,B);let q=null;for(const b of B)if(b.kind==='building'&&(!q||b.y1>q.y1))q=b;if(!q||q.y1<38||q.y1>72||q.x1-q.x0<12||q.z1-q.z0<12)continue;
     for(const [ax,az] of [[1,0],[-1,0],[0,1],[0,-1]])for(const f of [.25,.75]){const px=ax?(ax>0?q.x1-1.6:q.x0+1.6):lerp(q.x0,q.x1,f),pz=az?(az>0?q.z1-1.6:q.z0+1.6):lerp(q.z0,q.z1,f);city.near(px,pz,2.2,B);if(B.some(b=>b!==q&&b.y1>q.y1+.2))continue;p0.set(px+ax*4,q.y1-4,pz+az*4);
@@ -60,8 +60,8 @@ function results(win){G.state='results';input.releaseAll();A.quiet();const sc=Ma
   const rows=G.mode==='fight'?[['Fights won',(win?4:G.wave-1)+' of 4'],['Longest combo',G.comboBest],['Time',mm],['Top speed',kmh]]:[['Drone hits',(3-Math.max(0,drone.hp))+' of 3'],['Cables fired',G.swings],['Tricks',G.tricks],['Top speed',kmh]];
   hud.screen('results',{mode:G.mode,win,title:win?(G.mode==='fight'?'Docks cleared':'Drone down'):(G.mode==='fight'?'Beaten back':'It got away'),rows:rows.map(([label,value])=>({label,value:String(value)})),best:G.mode==='fight'?{value:sc,text:sc+' points',better:'high'}:win?{value:t,text:mm,better:'low'}:undefined});A.sfx(win?'win':'lose',1);A.music('menu')}
 function freeBest(){if(G.mode==='free'){const k=Math.round(G.topSpeed*3.6);if(k>30)hud.best('free',k,k+' km/h')}}
-function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='assist')P.assist=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v)}
-P.assist=!!store.get('assist',false);
+function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='flow')P.flow=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v)}
+P.flow=!!store.get('flow',true);
 const HINTS=[['Jump with {A}, then hold {RT} to fire a cable','Tap {Jump}, then hold {Swing} in the air to fire a cable',()=>G.swings>0],['Let go of {RT} as you rise to fly further','Let go of {Swing} as you rise to fly further',()=>G.swings>2],['Press {A} on a swing to leap off it','Tap {Jump} on a swing to leap off it',()=>P.jumpT<.1&&G.swings>3],['Hold {RB} to shorten the cable and speed up','Hold {Reel} to shorten the cable and speed up',()=>P.reeling],['Press {LT} to pull yourself to the marked ledge','Tap {Zip} to pull yourself to the marked ledge',()=>P.mode==='zip'],['Hold {RT} against a wall to run up it','Hold {Swing} against a wall to run up it',()=>P.mode==='wall'&&P.wallRun]];
 function mission(dt){if(G.over>0){G.over-=dt;if(G.over<=0)return results(G.stage==='won')}
   if(G.mode==='free'&&!store.get('tutDone',false)){const h=HINTS[G.tut];if(h){if(!G.tutOn){G.tutOn=true;G.tutT=0;hud.hint(h[0],h[1])}G.tutT+=dt;if(h[2]()&&G.tutT>1||G.tutT>25){G.tut++;G.tutOn=false}}else{store.set('tutDone',true);hud.hint()}}
@@ -76,19 +76,19 @@ function mission(dt){if(G.over>0){G.over-=dt;if(G.over<=0)return results(G.stage
 // ---------- camera
 function camera(dt,I){const lk=Math.abs(I.lx)+Math.abs(I.ly)>.0006;cy.idle=lk?0:cy.idle+dt;cy.yaw-=I.lx;cy.pitch=cl(cy.pitch+I.ly,-1.15,1.1);const v=P.vel,hs=Math.hypot(v.x,v.z),fight=G.mode==='fight'&&G.stage==='fight'&&P.mode==='ground';
   if(I.resetP){cy.idle=9;cy.turn=.35}cy.turn=(cy.turn||0)-dt;
-  if(P.mode!=='wall'&&!fight&&hs>4&&(cy.idle>.7||cy.turn>0))cy.yaw+=angd(cy.yaw,Math.atan2(v.x,v.z))*(1-Math.exp(-dt*(cy.turn>0?12:lerp(.5,2,cl(hs/30)))*smooth(.7,1.8,cy.idle)));
+  if(P.mode!=='wall'&&!fight&&hs>4&&(cy.idle>.45||cy.turn>0))cy.yaw+=angd(cy.yaw,Math.atan2(v.x,v.z))*(1-Math.exp(-dt*(cy.turn>0?12:lerp(.6,P.flow&&P.mode!=='ground'?3.4:2,cl(hs/30)))*smooth(.45,1.1,cy.idle)));
   else if(P.mode==='wall'&&cy.idle>.8)cy.yaw+=angd(cy.yaw,Math.atan2(-P.wallN.x,-P.wallN.z))*(1-Math.exp(-dt*1.4));
-  if(cy.idle>1.1){const w=P.mode==='wall'&&P.wallRun?.42:P.mode==='ground'?-.13:cl(v.y*.012-.1,-.6,.16);cy.pitch=damp(cy.pitch,w,1.3,dt)}
-  const sp=cl(P.speed/42),D=fight?5.4:lerp(4.6,7.6,smooth(0,1,sp))*(P.mode==='perch'?1.1:1);cy.dist=damp(cy.dist,D,3,dt);
+  if(cy.idle>.6){const fl=P.flow&&P.mode!=='ground'&&P.mode!=='wall'&&hs>8,w=P.mode==='wall'&&P.wallRun?.42:P.mode==='ground'?-.13:fl?cl(Math.atan2(v.y,hs)*.5-.07,-.72,.24):cl(v.y*.012-.1,-.6,.16);cy.pitch=damp(cy.pitch,w,fl?2.3:1.3,dt)}
+  const sp=cl(P.speed/42),D=fight?5.4:lerp(4.5,P.flow?6.1:7.6,smooth(0,1,sp))*(P.mode==='perch'?1.1:1);cy.dist=damp(cy.dist,D,3,dt);
   tmp.copy(P.pos);tmp.y+=.62;if(cy.snap){cy.look.copy(tmp);cy.snap=false}
   // the hero runs a little ahead of the camera when he accelerates, so speed can be felt
-  const L=cy.look;L.x=damp(L.x,tmp.x,lerp(16,24,sp),dt);L.y=damp(L.y,tmp.y,lerp(13,20,sp),dt);L.z=damp(L.z,tmp.z,lerp(16,24,sp),dt);t2.copy(L).sub(tmp);const mlag=1.5;if(t2.length()>mlag)L.copy(tmp).addScaledVector(t2.normalize(),mlag);
+  const L=cy.look;{const kx=P.flow?lerp(16,19,sp):lerp(16,24,sp),ky=P.flow?lerp(13,14,sp):lerp(13,20,sp);L.x=damp(L.x,tmp.x,kx,dt);L.y=damp(L.y,tmp.y,ky,dt);L.z=damp(L.z,tmp.z,kx,dt)}t2.copy(L).sub(tmp);const mlag=P.flow?2.1:1.5;if(t2.length()>mlag)L.copy(tmp).addScaledVector(t2.normalize(),mlag);
   const cp=Math.cos(cy.pitch),fx_=Math.sin(cy.yaw)*cp,fy=Math.sin(cy.pitch),fz=Math.cos(cy.yaw)*cp;t1.set(-fx_,-fy,-fz);
   // over the shoulder, and never inside a wall
   const rx=-Math.cos(cy.yaw),rz=Math.sin(cy.yaw),so=lerp(.55,.15,sp);t3.set(L.x+rx*so,L.y+.25,L.z+rz*so);let d=cy.dist;if(city.ray(t3,t1,d+.5,ho))d=Math.max(.9,ho.t-.4);cy.real=cy.real===undefined?d:d<cy.real?damp(cy.real,d,26,dt):damp(cy.real,d,4,dt);cam.position.copy(t3).addScaledVector(t1,cy.real);if(cam.position.y<.35)cam.position.y=.35;
-  cy.pos.copy(cam.position);G.shake=Math.max(0,G.shake-dt*1.9);const s=G.shake*G.shake,tt=G.time*38;const lat=(v.x*rx+v.z*rz);cy.roll=damp(cy.roll,P.mode==='swing'?cl(-lat*.006,-.13,.13):0,3,dt);
+  cy.pos.copy(cam.position);G.shake=Math.max(0,G.shake-dt*1.9);const s=G.shake*G.shake,tt=G.time*38;const lat=(v.x*rx+v.z*rz);cy.roll=damp(cy.roll,P.flow&&(P.mode==='swing'||P.mode==='air')?cl((P.turn||0)*.115,-.17,.17):P.mode==='swing'?cl(-lat*.006,-.13,.13):0,3.5,dt);cy.kick=damp(cy.kick||0,0,3.2,dt);
   cam.rotation.order='YXZ';cam.rotation.set(cy.pitch+Math.sin(tt*1.3)*s*.05-.03,cy.yaw+Math.PI+Math.sin(tt*1.7+1)*s*.05,cy.roll+Math.sin(tt)*s*.04);
-  cy.fov=damp(cy.fov,lerp(60,84,smooth(.1,1,sp))+(P.mode==='zip'?8:0)-(G.slow>0?6:0),4,dt);cam.fov=cy.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
+  cy.fov=damp(cy.fov,lerp(60,P.flow?88:84,smooth(.1,1,sp))+(cy.kick||0)+P.dive*6+(P.mode==='zip'?8:0)-(G.slow>0?6:0),4,dt);cam.fov=cy.fov;cam.updateProjectionMatrix();cam.updateMatrixWorld()}
 const ho={};
 // menu: the hero stands on the right, the street and the sun behind him
 let mt=0;function menuCam(dt){mt+=dt;const a=P.yaw+.62+Math.sin(mt*.11)*.16,h=innerWidth/innerHeight;t1.copy(P.pos);cam.position.set(t1.x+Math.sin(a)*2.9,t1.y+.42,t1.z+Math.cos(a)*2.9);tmp.set(t1.x,t1.y+.36,t1.z);const y=Math.atan2(tmp.x-cam.position.x,tmp.z-cam.position.z);cam.fov=46;cam.rotation.order='YXZ';cam.rotation.set(-.02,y+Math.PI+Math.atan(Math.tan(.401)*h)*.45,0);cam.updateProjectionMatrix();cam.updateMatrixWorld()}

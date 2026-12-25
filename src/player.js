@@ -7,7 +7,7 @@ export function createPlayer(city,ev){ // ev(name,data): 'fire','miss','attach',
   const S=city.spawn;
   const P={pos:V(S.x,S.y+HIP,S.z),vel:V(),yaw:S.yaw,mode:'ground',speed:0,moveX:0,moveZ:0,run:0,wallN:V(0,0,1),wallRun:false,wallDir:V(0,1,0),anchor:V(),hand:1,swingT:0,dive:0,trick:null,atk:null,dodge:null,hurtT:9,landT:9,landV:0,jumpT:9,zipT:0,zipTo:V(),vault:null,hp:100,dead:false,time:0,
     // extra, used by the lead only
-    shot:null,pivots:[],L:0,tension:0,preview:{ok:false,p:V()},zipMark:{ok:false,p:V(),nx:0,nz:0},floorY:0,assist:false,stride:0,chain:0,safe:V(S.x,S.y+HIP,S.z),frozen:false,lastHand:1,wallCd:0,coyote:0};
+    shot:null,pivots:[],L:0,tension:0,preview:{ok:false,p:V()},zipMark:{ok:false,p:V(),nx:0,nz:0},floorY:0,assist:false,flow:true,pv:V(),onFlow:false,theta:0,turn:0,swingN:0,auto:0,stride:0,chain:0,safe:V(S.x,S.y+HIP,S.z),frozen:false,lastHand:1,wallCd:0,coyote:0};
   let wrapCd=0,zipFrom=V(),zipD=0,zipV=0,scanT=0,vA=V(),vB=V(),lock=0,launchBuf=0,hold=0,side=1;
 
   // ---- world queries
@@ -28,9 +28,9 @@ export function createPlayer(city,ev){ // ev(name,data): 'fire','miss','attach',
   function findAnchor(I,cam,out){heading.set(Math.sin(cam.yaw),0,Math.cos(cam.yaw));const hs=Math.hypot(P.vel.x,P.vel.z);if(hs>5){b.set(P.vel.x/hs,0,P.vel.z/hs);heading.lerp(b,.35).normalize()}
     const from=c.copy(P.pos);from.y+=.9;const rx=-heading.z,rz=heading.x;let best=-1e9,ok=false;const want=Math.abs(I.mx)>.35?Math.sign(I.mx):0;
     const free=P.pos.y-P.floorY; // room below
-    for(const s of [side,-side])for(let i=0;i<5;i++){const az=[.22,.5,.8,1.1,1.42][i];for(let j=0;j<4;j++){const el=[.42,.68,.93,1.15][j]+(cam.pitch>0?cam.pitch*.35:0);const ch=Math.cos(el);
+    for(const s of [side,-side])for(let i=0;i<(P.flow?7:5);i++){const az=[.22,.5,.8,1.1,1.42,1.9,2.5][i];for(let j=0;j<4;j++){const el=(P.flow?[.22,.5,.8,1.12]:[.42,.68,.93,1.15])[j]+(cam.pitch>0?cam.pitch*.35:0);const ch=Math.cos(el);
         d.set((heading.x*Math.cos(az)+rx*s*Math.sin(az))*ch,Math.sin(el),(heading.z*Math.cos(az)+rz*s*Math.sin(az))*ch);
-        if(!city.ray(from,d,MAXL,h2)||!h2.box||h2.box.kind==='prop'||h2.ny>.5||h2.t<7)continue;
+        if(!city.ray(from,d,P.flow?125:MAXL,h2)||!h2.box||h2.box.kind==='prop'||h2.ny>.5||h2.t<7||P.flow&&h2.y<from.y+5)continue;
         const L=h2.t,up=h2.y-from.y,fw=(h2.x-from.x)*heading.x+(h2.z-from.z)*heading.z,lat=Math.abs((h2.x-from.x)*rx+(h2.z-from.z)*rz),low=h2.y-L-HIP; // lowest point of the arc
         let sc=-Math.abs(fw-lerp(13,26,cl(hs/35)))*.055-lat*.045-Math.abs(L-lerp(20,36,cl(hs/35)))*.035+Math.min(up,30)*.03;
         sc-=Math.max(0,2.5-low)*.22;sc-=Math.max(0,-(d.x*P.vel.x+d.y*P.vel.y+d.z*P.vel.z))*.018;if(want)sc+=s===want?.9:-.9;else if(s===side)sc+=.25;
@@ -52,11 +52,12 @@ export function createPlayer(city,ev){ // ev(name,data): 'fire','miss','attach',
   function land(){const v=-P.vel.y;P.landV=v;P.landT=0;P.mode='ground';P.trick=null;P.dive=0;P.shot=null;P.pivots.length=0;P.vel.y=0;P.coyote=.12;if(v>27){P.vel.multiplyScalar(.25);lock=.55}else if(v>16)P.vel.multiplyScalar(.8);P.chain=0;ev('land',v)}
   function jump(vy,fx=0,fz=0){P.vel.y=Math.max(P.vel.y,0)+vy;P.vel.x+=fx;P.vel.z+=fz;P.mode='air';P.jumpT=0;P.vault=null;P.coyote=0;ev('jump',vy)}
 
-  function step(dt,I,cam){
+  let cam0=null,I0=null;
+  function step(dt,I,cam){cam0=cam;I0=I;P.chainT=(P.chainT||0)-dt;
     P.time+=dt;for(const k of ['hurtT','landT','jumpT'])P[k]+=dt;lock-=dt;P.wallCd-=dt;launchBuf-=dt;P.coyote-=dt;const p=P.pos,v=P.vel;
     const cy=cam.yaw,ml=Math.min(1,Math.hypot(I.mx,I.my)),wx=Math.sin(cy)*I.my-Math.cos(cy)*I.mx,wz=Math.cos(cy)*I.my+Math.sin(cy)*I.mx; // camera-relative wish
     P.moveX=wx;P.moveZ=wz;city.near(p.x,p.z,5,boxes);const fl=floor(p.x,p.z,p.y-HIP+.5);P.floorY=fl;
-    if(P.trick&&(P.trick.t+=dt)>=P.trick.dur){ev('trick',P.trick.id);P.trick=null}
+    if(P.trick&&(P.trick.t+=dt)>=P.trick.dur){if(!P.trick.auto)ev('trick',P.trick.id);P.trick=null}
     if(P.dodge&&(P.dodge.t+=dt)>=P.dodge.dur)P.dodge=null;
     const can=lock<=0&&!P.dead&&!P.frozen&&!P.atk;
 
@@ -78,19 +79,21 @@ export function createPlayer(city,ev){ // ev(name,data): 'fire','miss','attach',
       if(fl<=.01&&p.y<HIP+.3||Math.abs(v.y)<.1&&P.mode==='ground')if(!(p.y<HIP+.3&&city.isWater&&city.isWater(p.x,p.z)))P.safe.copy(p);
     }
     else if(P.mode==='air'){
-      const s=v.length(),dv=damp(P.dive,I.dive&&can?1:0,6,dt);P.dive=dv;const gv=G*(P.jumpT<.22&&I.jump&&v.y>0?.62:1);v.y-=gv*dt;
+      const s=v.length(),dv=damp(P.dive,I.dive&&can?1:0,6,dt);P.dive=dv;const gv=P.flow?(v.y>0?(P.jumpT<.22&&I.jump?12:18):v.y>-6?21:27):G*(P.jumpT<.22&&I.jump&&v.y>0?.62:1);v.y-=gv*dt;
       const dr=lerp(.0021,.0009,dv)*s;v.multiplyScalar(1-Math.min(.5,dr*dt)); // air drag: about 80 m/s at most in a dive
+      if(P.flow&&can&&Math.hypot(v.x,v.z)>9){const q=lead(),yw=Math.atan2(v.x,v.z);let t=ml>.25?cl(angd(yw,Math.atan2(wx,wz))*1.8,-1.35,1.35):0;t=q?t*.35+q*.8:t;P.turn=damp(P.turn,t,6,dt);rotY(v,P.turn*dt)}else P.turn=damp(P.turn,0,6,dt);
       const st=can?lerp(8.5,11,dv):0,along=(v.x*wx+v.z*wz);const lim=along>26?.25:1;v.x+=wx*st*dt*lim;v.z+=wz*st*dt*lim;if(dv>.3)v.addScaledVector(b.set(Math.sin(cy)*.6,-1,Math.cos(cy)*.6),dv*5*dt);
       const hs=Math.hypot(v.x,v.z);if(hs>2)P.yaw+=angd(P.yaw,Math.atan2(v.x,v.z))*Math.min(1,dt*7);else if(ml>.2)P.yaw+=angd(P.yaw,Math.atan2(wx,wz))*Math.min(1,dt*6);
       if(I.swing||P.jumpT<1.2)skim(dt,wx,wz);const n=sweep(dt);
       if(P.shot){const q=P.shot;q.t+=dt;if(!I.swing)P.shot=null;else if(q.t>=q.dur){attach(q.to,q.hand)}}
-      else if(I.swing&&can&&P.jumpT>.12&&!P.trickHold){if(!P.fired){P.fired=true;fire(I,cam)}}
+      else if(I.swing&&can&&P.jumpT>.12&&!P.trickHold){if(!P.fired&&!(P.flow&&P.chainT>0&&v.y>1)){P.fired=true;if(!fire(I,cam)&&P.flow){P.fired=false;P.chainT=.18;v.y=Math.max(v.y,-60)}}}
       if(!I.swing)P.fired=false;
-      if(P.mode==='air'&&n&&P.wallCd<=0&&can){const imp=P.hitV,wish=-(wx*n.x+wz*n.z);const tall=obstacleTop(p,n)>1.2;if(tall&&(wish>.2||I.swing||imp>7)){if(imp>24&&!I.swing){ev('bump',imp);P.hurtT=0;v.multiplyScalar(.35)}startWall(a.copy(n),!!I.swing)}else if(imp>10)ev('bump',imp)}
+      if(P.mode==='air'&&n&&P.wallCd<=0&&can){const imp=P.hitV,wish=-(wx*n.x+wz*n.z);const tall=obstacleTop(p,n)>1.2;if(tall&&(P.flow?imp>Math.hypot(v.x,v.z)*.8+3||wish>.7:wish>.2||I.swing||imp>7)){if(imp>24&&!I.swing){ev('bump',imp);P.hurtT=0;v.multiplyScalar(.35)}startWall(a.copy(n),!!I.swing)}else if(imp>10)ev('bump',imp)}
       if(P.mode==='air'){const g=floor(p.x,p.z,p.y-HIP+.55);if(v.y<=0&&p.y-HIP<=g+.02){p.y=g+HIP;land()}}
       if(P.mode==='air'&&P.coyote>0&&I.jumpP)jump(8);
       if(I.trick&&!P.trick&&can&&P.mode==='air'&&!P.shot&&p.y-HIP-fl>7){const id=Math.abs(I.mx)>.5?1:I.my<-.4?2:I.dive?3:0;P.trick={id,t:0,dur:[.72,.7,.85,.9][id]}}
     }
+    else if(P.mode==='swing'&&P.onFlow){P.swingT+=dt;stepFlow(dt,I,cam,wx,wz,ml,can,fl)}
     else if(P.mode==='swing'){
       P.swingT+=dt;P.dive=damp(P.dive,0,5,dt);v.y-=G*dt;const s=v.length();v.multiplyScalar(1-Math.min(.5,.0011*s*dt));
       const A=P.anchor;a.copy(p);a.y+=.75;b.copy(a).sub(A);let L=b.length();b.divideScalar(L); // b: from the pivot to the hand
@@ -141,7 +144,7 @@ export function createPlayer(city,ev){ // ev(name,data): 'fire','miss','attach',
     else if(P.mode==='perch'){P.perchT+=dt;v.set(0,0,0);if(ml>.2)P.yaw+=angd(P.yaw,Math.atan2(wx,wz))*Math.min(1,dt*8);
       if(can&&I.jumpP){if(P.perchT<.3)launch(cam);else{jump(9.5,wx*7,wz*7)}}else if(P.perchT>.35&&ml>.35){P.mode='ground';P.coyote=.12}}
 
-    if(can&&I.zipP&&P.zipMark.ok&&P.mode!=='zip'){if(P.mode==='swing')release(false);P.mode='zip';P.shot=null;P.trick=null;P.vault=null;zipFrom.copy(p);P.zipTo.copy(P.zipMark.p);zipD=P.zipLen=zipFrom.distanceTo(P.zipTo);zipV=Math.max(12,v.length()*.7);P.zipT=0;ev('zip')}
+    if(can&&I.zipP&&P.zipMark.ok&&P.mode!=='zip'){if(P.mode==='swing')release(false);P.mode='zip';P.onFlow=false;P.shot=null;P.trick=null;P.vault=null;zipFrom.copy(p);P.zipTo.copy(P.zipMark.p);zipD=P.zipLen=zipFrom.distanceTo(P.zipTo);zipV=Math.max(12,v.length()*.7);P.zipT=0;ev('zip')}
     if(can&&I.dodgeP&&P.mode==='ground'&&!P.dodge){let x=wx,z=wz;const m=Math.hypot(x,z);if(m<.2){x=-Math.sin(P.yaw);z=-Math.cos(P.yaw)}else{x/=m;z/=m}P.dodge={t:0,dur:.46,x,z};ev('dodge')}
     // the map ends at the water: a firm wind pushes you back
     const lim=city.size;for(const k of ['x','z']){if(Math.abs(p[k])>lim){const s=Math.sign(p[k]);v[k]-=s*(Math.abs(p[k])-lim)*6*dt;if(Math.abs(p[k])>lim+45){p[k]=s*(lim+45);v[k]=Math.min(0,v[k]*s)*s}}}
@@ -157,10 +160,46 @@ export function createPlayer(city,ev){ // ev(name,data): 'fire','miss','attach',
   function roomOn(p,n,y){const x=p.x-n.x*1.2,z=p.z-n.z*1.2;for(const q of boxes)if(x>q.x0-.2&&x<q.x1+.2&&z>q.z0-.2&&z<q.z1+.2&&q.y0<y+1.7&&q.y1>y+.1)return false;return true}
   // move in small pieces so that nothing is skipped at 60 m/s
   function sweep(dt){const m=P.vel.length()*dt,k=Math.max(1,Math.ceil(m/.3));let n=null,bv=0;for(let i=0;i<k;i++){P.pos.addScaledVector(P.vel,dt/k);if(k>1&&i%4===3)city.near(P.pos.x,P.pos.z,5,boxes);const h=collide(.02);if(h&&P.hitV>=bv){bv=P.hitV;n=nHit.copy(h)}}P.hitV=bv;return n}
-  function fire(I,cam){const t=P.preview.p;const ok=findAnchor(I,cam,t);const hand=ok?t.side:-P.lastHand;if(!ok){ev('miss',hand);P.missT=0;return}P.lastHand=hand;side=-hand;P.hand=hand;const dist=t.distanceTo(P.pos);P.shot={t:0,dur:cl(dist/190,.06,.4),to:t.clone(),hand};P.anchor.copy(t);P.trick=null;ev('fire',hand)}
-  function attach(to,hand){P.mode='swing';P.shot=null;P.trick=null;P.swingT=0;P.anchor.copy(to);P.pivots.length=0;P.hand=hand;a.copy(P.pos);a.y+=.75;P.L=a.distanceTo(to);b.copy(a).sub(to).divideScalar(P.L);const v=P.vel,vr=v.dot(b);
+  function fire(I,cam){const t=P.preview.p;const ok=findAnchor(I,cam,t);const hand=ok?t.side:-P.lastHand;if(!ok){if(!P.flow||P.time-(P.missAt||-9)>1.2){P.missAt=P.time;ev('miss',hand)}P.missT=0;return false}P.lastHand=hand;side=-hand;P.hand=hand;P.missT=9;const dist=t.distanceTo(P.pos);P.shot={t:0,dur:P.flow?cl(dist/420,.05,.15):cl(dist/190,.06,.4),to:t.clone(),hand};P.anchor.copy(t);P.trick=null;ev('fire',hand);return true}
+  function attach(to,hand){P.mode='swing';P.shot=null;P.trick=null;P.swingT=0;P.anchor.copy(to);P.pivots.length=0;P.hand=hand;P.theta=-1;P.onFlow=false;if(P.flow){P.jerk=0;startFlow(cam0,I0);ev('attach',8);return}a.copy(P.pos);a.y+=.75;P.L=a.distanceTo(to);b.copy(a).sub(to).divideScalar(P.L);const v=P.vel,vr=v.dot(b);
     if(vr>0){const s0=v.length();v.addScaledVector(b,-vr);const s1=v.length();if(s1>.5){const keep=P.assist?.9:.45;v.multiplyScalar(lerp(s1,s0,keep)/s1)}P.jerk=vr}else P.jerk=0;ev('attach',P.jerk)}
   // the cable bends round corners: a new pivot where a wall gets in the way, dropped again when the line is free
+  
+  // ===== Flowing swing. The cable is drawn to a real wall, but the arc hangs from a point above the street, so it carries you down the road.
+  const H=V(),dn=V(0,-1,0),rotY=(q,a)=>{const c=Math.cos(a),n=Math.sin(a),x=q.x*c+q.z*n;q.z=-q.x*n+q.z*c;q.x=x};
+  const under=(x,y,z)=>{o1.set(x,y,z);return city.ray(o1,dn,y+5,h2)?h2.y:0};
+  const freeAt=(yaw,len)=>{o1.set(Math.sin(yaw),0,Math.cos(yaw));c.copy(P.pos);return city.ray(c,o1,len,h2)&&Math.abs(h2.ny)<.5?h2.t:len};
+  /** turn rate that leads round the walls ahead; 0 when the way is free. Keeps to the side with more room. */
+  function lead(){const v=P.vel,hs=Math.hypot(v.x,v.z);if(hs<9)return 0;const y=Math.atan2(v.x,v.z);
+    // the city ends at the quay: bend back inland before the water
+    const wx_=P.pos.x+v.x*1.6,wz_=P.pos.z+v.z*1.6;if(city.isWater&&city.isWater(wx_,wz_)){const q=angd(y,Math.atan2(-P.pos.x,-P.pos.z));return Math.sign(q||1)*Math.min(2.4,.7+Math.abs(q)*1.6)}
+    const L=cl(hs*1.15,14,42),m=freeAt(y,L),l=freeAt(y+.3,L),q=freeAt(y-.3,L);
+    if(m>=L&&Math.min(l,q)>=L*.5)return 0;let best=0,bs=m+1;for(const k of [.35,.7,1.1,1.5])for(const z of [1,-1]){const t=freeAt(y+k*z,L)-k*4+(Math.sign(P.turn)===z?3:0);if(t>bs+2){bs=t;best=k*z}}
+    if(!best)return(l-q)*.02;const u=1-Math.min(m,Math.min(l,q)*1.6)/L;return Math.sign(best)*cl(.5+Math.abs(best),0,1.6)*(.5+2.1*u)}
+  function startFlow(cam,I){const p=P.pos,v=P.vel;let hs=Math.hypot(v.x,v.z);if(hs>7)H.set(v.x/hs,0,v.z/hs);else H.set(Math.sin(cam.yaw),0,Math.cos(cam.yaw));
+    const S0=v.length(),S1=Math.max(S0,23),k=cl((S1-20)/28),L=lerp(21,33,k);let F=0;for(const q of [0,11,22,32]){const g=under(p.x+H.x*q,p.y,p.z+H.z*q);if(g<p.y-2)F=Math.max(F,g)}
+    const room=p.y-HIP-F-3.2,dd=cl(5.5+Math.max(0,-v.y)*.34+Math.max(0,room-26)*.3,.4,Math.max(.4,Math.min(room,room>45?26:19))),th=Math.max(.14,Math.acos(cl(1-dd/L,-1,1)));
+    P.fl=L;P.onFlow=true;P.pv.copy(p).addScaledVector(H,L*Math.sin(th));P.pv.y+=.75+L*Math.cos(th);
+    // all speed is turned into the arc, none is lost
+    d.copy(H).multiplyScalar(Math.cos(th));d.y=-Math.sin(th);b.copy(v).divideScalar(S0||1).lerp(d,.55).normalize();v.copy(b).multiplyScalar(S1);P.flowV=S1;P.swingN++}
+  function stepFlow(dt,I,cam,wx,wz,ml,can,fl){const p=P.pos,v=P.vel;P.dive=damp(P.dive,0,6,dt);
+    // steer: the whole arc turns with you
+    let hs=Math.hypot(v.x,v.z),yw=Math.atan2(v.x,v.z),t=0;if(ml>.25)t=cl(angd(yw,Math.atan2(wx,wz))*2.3,-1.75,1.75)*Math.min(1,ml);const g0=lead();t=g0?(Math.abs(g0)>.7&&Math.sign(t)!==Math.sign(g0)?0:t*.35)+g0:t;P.turn=damp(P.turn,t,7,dt);const da=P.turn*dt;if(hs>3){rotY(v,da);a.copy(P.pv).sub(p);rotY(a,da);P.pv.copy(p).add(a)}
+    let S0=v.length();v.y-=(v.y<0?27:17)*dt;S0=Math.max(v.length(),1);const want=I.reel?46:33;S0+=S0<want?(v.y<4?15:5)*dt:-(S0-want)*.16*dt;v.setLength(S0);
+    const low=P.pv.y-P.fl-HIP-.75-fl;if(low<2.6)P.pv.y+=Math.min(26,(2.6-low)*9)*dt; // the arc lifts over cars and roofs
+    skim(dt,wx,wz);const n=sweep(dt);const s1=v.length();
+    a.copy(p);a.y+=.75;b.copy(a).sub(P.pv);const L=b.length();b.divideScalar(L);if(L>P.fl){p.addScaledVector(b,Math.max(P.fl-L,-14*dt));const vr=v.dot(b);if(vr>0){v.addScaledVector(b,-vr);const q=v.length();if(q>.5&&!n)v.multiplyScalar(Math.min(1.25,s1/q))}}
+    hs=Math.hypot(v.x,v.z);const fr=((p.x-P.pv.x)*v.x+(p.z-P.pv.z)*v.z)/(hs||1);P.theta=Math.atan2(fr,Math.max(.1,P.pv.y-p.y-.75));P.tension=G*Math.max(0,-b.y)+s1*s1/P.fl*.8;P.L=a.copy(p).setY(p.y+.75).distanceTo(P.anchor);
+    if(hs>2)P.yaw+=angd(P.yaw,Math.atan2(v.x,v.z))*Math.min(1,dt*9);
+    const g=floor(p.x,p.z,p.y-HIP+.55),head=n?-(v.x*n.x+v.z*n.z):0;
+    if(n&&P.wallCd<=0&&can&&P.hitV>hs*.75+4){startWall(a.copy(n),true);P.onFlow=false}
+    else if(p.y-HIP<=g+.02){p.y=g+HIP;const q=Math.max(0,-v.y);out(false);v.y=-Math.min(q,8);land();P.run=1}
+    else if(!can)out(false);else if(I.jumpP)out(true);
+    else if(!I.swing)out(false);else if(P.theta>.98||P.swingT>.55&&P.theta>.25&&v.y<2.5||P.swingT>4){out(false);P.fired=false;P.chainT=.34}}
+  /** let go: a short pull on the cable throws you up and out */
+  function out(leap){const v=P.vel,rise=cl(P.theta/.8),hs=Math.max(1,Math.hypot(v.x,v.z)),q=v.length();P.onFlow=false;release(leap);if(rise>0){v.y+=(leap?8.5:4.2)*rise;const f=(leap?4.5:2.2)*rise;v.x+=v.x/hs*f;v.z+=v.z/hs*f;const hi=cl((P.pos.y-P.floorY-34)/40),cap=(leap?21:13.5)*(1-hi*.5);if(v.y>cap){const ex=v.y-cap;v.y=cap;const h2_=Math.hypot(v.x,v.z),add=Math.min(ex*.35,Math.max(0,44-h2_));v.x+=v.x/h2_*add;v.z+=v.z/h2_*add}}P.fired=leap||P.fired;P.chainT=leap?.5:.12;
+    // a free turn of the body on a good, high release
+    if(rise>.7&&q>25&&v.y>9&&P.pos.y-P.floorY>13&&(leap||++P.auto%3===0))P.trick={id:leap?(Math.abs(P.turn)>.5?1:2):[0,1,2][P.auto/3%3|0],t:-.1,dur:.82,auto:true}}
   const cx=V(),cy_=V();
   function wrap(hand){const A=P.anchor;wrapCd-=1/120;if(P.pivots.length){const q=P.pivots[P.pivots.length-1];cx.copy(A).sub(q.p);cy_.copy(hand).sub(A);const m=cx.length()*cy_.length();cx.cross(cy_);q.age+=1/120;
       if(!q.has){if(cx.length()>m*.03){q.n.copy(cx).normalize();q.has=true}else if(q.age>.5)q.has=true}
