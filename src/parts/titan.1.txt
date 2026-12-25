@@ -2,7 +2,7 @@
 // Model faces +Z, right side is -X. Every bone's zero rotation = standing straight, arms hanging. Hip centre 1.08 above the soles.
 import * as T from 'three';
 import {haze,HAZE_GLSL,U} from './env.js';
-import {cl,lerp,smooth,rng,angd} from './util.js';
+import {cl,lerp,smooth,rng,angd} from './util.js';import {createCape} from './cape.js';
 
 const D=Math.PI/180,abs=Math.abs,sin=Math.sin,cos=Math.cos,hyp=Math.hypot,min=Math.min,max=Math.max;
 const V3=T.Vector3,Q4=T.Quaternion,M4=T.Matrix4;
@@ -28,7 +28,7 @@ const grad=(f,x,y,z,o=gT)=>o.set(f(x+EPS,y,z)-f(x-EPS,y,z),f(x,y+EPS,z)-f(x,y-EP
 /** Naive surface nets with projection back on the field: even quads, no tables. */
 function nets(f,b,h){const nx=Math.ceil((b[3]-b[0])/h)+1,ny=Math.ceil((b[4]-b[1])/h)+1,nz=Math.ceil((b[5]-b[2])/h)+1,N=nx*ny*nz,val=new Float32Array(N),id=new Int32Array(N).fill(-1);
  const I=(i,j,k)=>i+nx*(j+ny*k);
- for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)val[I(i,j,k)]=f(b[0]+i*h,b[1]+j*h,b[2]+k*h);
+ const Z=4;for(let k=0;k<nz;k+=Z)for(let j=0;j<ny;j+=Z)for(let i=0;i<nx;i+=Z){const c=f(b[0]+(i+1.5)*h,b[1]+(j+1.5)*h,b[2]+(k+1.5)*h),far=abs(c)>h*9;for(let w=k;w<min(nz,k+Z);w++)for(let v=j;v<min(ny,j+Z);v++)for(let u=i;u<min(nx,i+Z);u++)val[I(u,v,w)]=far?c:f(b[0]+u*h,b[1]+v*h,b[2]+w*h)}
  const P=[],ix=[];
  for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){let c=0,sx=0,sy=0,sz=0;
   for(let e=0;e<12;e++){const ax=e>>2,u=e&1,v=e>>1&1,o=[0,0,0],q=[0,0,0];o[(ax+1)%3]=u;o[(ax+2)%3]=v;q[0]=o[0];q[1]=o[1];q[2]=o[2];q[ax]=1;
@@ -84,35 +84,49 @@ function plate(buf,f,M,shape,w,{nu=8,nv=6,th=.012,off=0,bev=.006,rc=.0,cx=0,cz=0
 
 // ---------------------------------------------------------------- body field
 function torso(x,y,z){const a=abs(x);
- let d=ell(a,y,z,0,1.105,-.002,.182,.13,.128);
- d=smin(d,ell(a,y,z,.090,1.035,-.060,.102,.108,.096),.06);
- d=smin(d,ell(a,y,z,0,1.265,.006,.162,.17,.116),.06);
- d=smin(d,ell(a,y,z,0,1.475,-.008,.226,.205,.150),.06);
- d=smin(d,ell(a,y,z,.112,1.555,.078,.128,.082,.068),.04);
- d=smin(d,ell(a,y,z,.172,1.455,-.050,.090,.175,.100),.05);
- d=smin(d,cone(a,y,z,.205,1.655,-.028,.035,1.775,-.026,.064,.074),.05);
- return smin(d,cone(a,y,z,0,1.66,-.014,0,1.86,.034,.094,.080),.04)}
+ let d=ell(a,y,z,0,1.100,-.004,.158,.125,.124);
+ d=smin(d,ell(a,y,z,.086,1.035,-.056,.100,.108,.098),.05);                 // seat
+ d=smin(d,ell(a,y,z,0,1.255,.000,.134,.17,.104),.045);
+ d=smin(d,ell(a,y,z,0,1.492,-.014,.240,.190,.150),.05);                    // rib cage
+ d=smin(d,cone(a,y,z,.206,1.585,-.052,.120,1.265,-.030,.094,.062),.035);                // lats, the V
+ d=smin(d,ell(a,y,z,.150,1.590,-.112,.105,.105,.056),.03);                 // shoulder blade
+ d=smin(d,cone(a,y,z,.046,1.12,-.112,.052,1.50,-.120,.036,.042),.035);     // two columns along the spine
+ d=smin(d,ell(a,y,z,.122,1.560,.062,.150,.092,.094),.020);                 // chest
+ for(const[Y,Z,R]of[[1.402,.104,.041],[1.318,.104,.042],[1.232,.104,.043],[1.135,.098,.056]])d=smin(d,ell(a,y,z,.046,Y,Z,.044,R,.034),.007);   // belly
+ for(const[Y,X,Z]of[[1.420,.176,.062],[1.360,.166,.066],[1.298,.156,.066]])d=smin(d,ell(a,y,z,X,Y+(a-X)*.3,Z,.040,.024,.040),.016);          // ribs under the arm
+ d=smin(d,ell(a,y,z,.142,1.185,.040,.052,.085,.074),.022);
+ d=smin(d,cone(a,y,z,.215,1.672,-.030,.045,1.815,-.036,.072,.074),.045);   // neck to shoulder
+ d=smin(d,ell(a,y,z,.075,1.690,-.082,.095,.120,.052),.03);
+ return smin(d,cone(a,y,z,0,1.66,-.010,0,1.86,.034,.112,.094),.035)}
 function armS(o,y,z){
- let d=ell(o,y,z,.012,-.042,0,.088,.118,.090);
- d=smin(d,cone(o,y,z,0,-.03,0,0,-.33,0,.068,.052),.04);
- d=smin(d,ell(o,y,z,0,-.175,.026,.056,.100,.054),.025);
- d=smin(d,ell(o,y,z,.005,-.155,-.028,.057,.118,.054),.025);
- d=smin(d,cone(o,y,z,0,-UA,0,0,-UA-.285,0,.054,.040),.04);
- return smin(d,ell(o,y,z,.007,-UA-.092,.004,.066,.108,.062),.03)}
+ let d=ell(o,y,z,.018,-.050,.002,.104,.132,.110);                          // shoulder cap
+ d=smin(d,cone(o,y,z,0,-.03,0,0,-.33,0,.070,.054),.035);
+ d=smin(d,ell(o,y,z,-.004,-.186,.036,.068,.100,.066),.009);                // biceps
+ d=smin(d,ell(o,y,z,.014,-.160,-.036,.068,.126,.066),.010);                // triceps
+ d=smin(d,ell(o,y,z,.046,-.205,.002,.036,.080,.040),.018);
+ d=smin(d,cone(o,y,z,0,-UA,0,0,-UA-.285,0,.056,.040),.035);
+ d=smin(d,ell(o,y,z,.020,-UA-.084,.014,.064,.115,.058),.022);
+ return smin(d,ell(o,y,z,-.014,-UA-.098,-.012,.056,.118,.056),.022)}
 function legS(o,y,z){
- let d=cone(o,y,z,0,0,0,0,-.48,0,.112,.068);
- d=smin(d,ell(o,y,z,.006,-.19,.030,.104,.225,.096),.04);
- d=smin(d,ell(o,y,z,-.004,-.21,-.030,.094,.215,.088),.04);
- d=smin(d,ell(o,y,z,0,-TH,.014,.066,.074,.066),.035);
- d=smin(d,cone(o,y,z,0,-TH,0,0,-TH-.44,-.004,.062,.050),.04);
- return smin(d,ell(o,y,z,.003,-TH-.15,-.034,.066,.145,.066),.035)}
+ let d=cone(o,y,z,0,0,0,0,-.48,0,.118,.070);
+ d=smin(d,ell(o,y,z,.044,-.215,.030,.086,.220,.082),.012);                 // outer thigh
+ d=smin(d,ell(o,y,z,.000,-.190,.056,.066,.215,.082),.010);                 // front
+ d=smin(d,ell(o,y,z,-.044,-.345,.034,.054,.095,.058),.010);                // drop above the knee
+ d=smin(d,ell(o,y,z,-.040,-.13,-.004,.078,.170,.092),.03);
+ d=smin(d,ell(o,y,z,.026,-.235,-.052,.060,.195,.072),.010);
+ d=smin(d,ell(o,y,z,-.030,-.240,-.050,.054,.185,.070),.010);
+ d=smin(d,ell(o,y,z,0,-TH,.018,.062,.070,.062),.03);
+ d=smin(d,cone(o,y,z,0,-TH,0,0,-TH-.44,-.004,.062,.052),.035);
+ d=smin(d,ell(o,y,z,.030,-TH-.145,-.040,.052,.130,.068),.009);             // calf
+ d=smin(d,ell(o,y,z,-.028,-TH-.160,-.036,.050,.140,.068),.009);
+ return smin(d,ell(o,y,z,.012,-TH-.17,.028,.036,.170,.040),.022)}
 const cA=cos(BIND_ARM),sA=sin(BIND_ARM),cL=cos(BIND_LEG),sL=sin(BIND_LEG);
 const SHX=.262,SHY=HIPH+.10+.19+.255+.022,SHZ=-.018,HPX=.118,HPY=HIPH-.035;
 const armAt=(x,y,z)=>{const a=abs(x)-SHX,b=y-SHY;return armS(a*cA+b*sA,-a*sA+b*cA,z-SHZ)};
 const legAt=(x,y,z,s)=>{const a=x*s-HPX,b=y-HPY;return legS(a*cL+b*sL,-a*sL+b*cL,z)};
 function body(x,y,z){let d=torso(x,y,z);
  if(y<1.28)d=smin(d,min(legAt(x,y,z,1),legAt(x,y,z,-1)),.06);
- if(abs(x)>.08&&y>1.0)d=smin(d,armAt(x,y,z),.055);return d}
+ if(abs(x)>.08&&y>1.0)d=smin(d,armAt(x,y,z),.042);return d}
 // ---------------------------------------------------------------- head field, metres round the head centre
 const HC=new V3(0,.118,.014);
 const scut=(a,b,k)=>-smin(-a,b,k);                               // a minus b, smooth
@@ -132,7 +146,7 @@ function headF(X,y,z){const x=abs(X);
  d=scut(d,ell(x,y,z,0,-.0742,.108,.032,.0030,.020),.004);
  d=smin(d,ell(x,y,z,.096,-.008,-.016,.011,.030,.019),.012);
  return d}
-const neckF=(x,y,z)=>cone(x,y,z,0,1.66,-.014,0,1.86,.034,.094,.080);
+const neckF=(x,y,z)=>cone(x,y,z,0,1.66,-.010,0,1.86,.034,.119,.100);
 
 // ---------------------------------------------------------------- weights
 const st=(a,b,x)=>smooth(a,b,x);
@@ -161,18 +175,25 @@ function crustTex(){const n=512,R=rng(23),C=9,px=[],py=[],ph=[];for(let i=0;i<C*
 /** one material for the whole giant. aX = edge polish, seam glow, plate (1) or raw crust (0), special (1 eye, 2 core, 3 mouth) */
 function skinMat(tex,un){const m=new T.MeshStandardMaterial({color:'#ffffff',roughness:.5,metalness:.6,side:T.DoubleSide});m.name='ashgarSkin';
  return haze(m,s=>{s.uniforms.tA={value:tex};Object.assign(s.uniforms,un);
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aX;varying vec4 vX;varying vec3 vB,vBN;varying mat3 vSk;').replace('#include <skinnormal_vertex>','vBN=objectNormal;vB=position;vX=aX;\n#include <skinnormal_vertex>\nvSk=normalMatrix*mat3(skinMatrix);');
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aX;uniform vec3 uFlex;varying vec4 vX;varying vec3 vB,vBN;varying mat3 vSk;').replace('#include <begin_vertex>',`#include <begin_vertex>
+   {float ax=abs(position.x),k=position.x>0.?uFlex.y:uFlex.x;vec3 q=vec3(ax,position.y,position.z);float bi=exp(-dot(q-vec3(${(SHX+.186*sA).toFixed(3)},${(SHY-.186*cA).toFixed(3)},.02),q-vec3(${(SHX+.186*sA).toFixed(3)},${(SHY-.186*cA).toFixed(3)},.02))*95.);float ch=exp(-dot(q-vec3(.12,1.56,.10),q-vec3(.12,1.56,.10))*60.)+exp(-dot(q-vec3(.2,1.6,-.1),q-vec3(.2,1.6,-.1))*45.);transformed+=objectNormal*(bi*k*.020+ch*uFlex.z*.011);}`).replace('#include <skinnormal_vertex>','vBN=objectNormal;vB=position;vX=aX;\n#include <skinnormal_vertex>\nvSk=normalMatrix*mat3(skinMatrix);');
   const R=(a,b)=>{s.fragmentShader=s.fragmentShader.replace(a,b)};
-  R('#include <common>','#include <common>\nvarying vec4 vX;varying vec3 vB,vBN;varying mat3 vSk;uniform sampler2D tA;uniform float uHeat,uEye,uCore,uMouth;');
-  R('#include <map_fragment>',`vec4 tA0=texture2D(tA,vB.xy*2.17),tA1=texture2D(tA,vB.zy*2.17+.31);float bk=smoothstep(.38,.62,abs(vBN.x)/(abs(vBN.x)+abs(vBN.z)+.001));vec4 tq=mix(tA0,tA1,bk);float pl=vX.z;
-   float wear=smoothstep(.55,.95,vX.x*.72+tq.a*.42);vec3 br=mix(vec3(.095,.050,.029),vec3(.205,.108,.057),tq.a);diffuseColor.rgb=mix(br*mix(.34,1.05,pl),vec3(.72,.43,.23),wear*.85);
-   float ck=tq.b*(1.-pl*.93);diffuseColor.rgb*=1.-.75*ck;if(vX.w>.5)diffuseColor.rgb=vec3(.02,.008,.004);`);
-  R('#include <roughnessmap_fragment>','float roughnessFactor=mix(.66,.43,pl)+.16*(.5-tq.a);roughnessFactor=mix(roughnessFactor,.30,wear*.7);');
-  R('#include <metalnessmap_fragment>','float metalnessFactor=mix(.45,.72,pl);');
-  R('#include <normal_fragment_maps>','{vec3 g0=vec3(tA0.rg-.502,0.),g1=vec3(0.,tA1.g-.502,tA1.r-.502);normal=normalize(normal-vSk*mix(g0,g1,bk)*mix(1.15,.42,pl)*(vX.w>.5?0.:1.));}');
+  R('#include <common>',`#include <common>\nvarying vec4 vX;varying vec3 vB,vBN;varying mat3 vSk;uniform sampler2D tA;uniform float uHeat,uEye,uCore,uMouth;const float SHX_=${SHX.toFixed(4)},SHY_=${SHY.toFixed(4)},CA_=${cA.toFixed(5)};`);
+  R('#include <map_fragment>',`vec4 tA0=texture2D(tA,vB.xy*2.17),tA1=texture2D(tA,vB.zy*2.17+.31);float bk=smoothstep(.38,.62,abs(vBN.x)/(abs(vBN.x)+abs(vBN.z)+.001));vec4 tq=mix(tA0,tA1,bk);float pl=max(vX.z,0.),su=0.,sGl=0.,ao=vX.z<-.5?smoothstep(.30,.88,vX.x):1.;
+   if(vX.z<-.5){float ax=abs(vB.x),a_=ax-SHX_,b_=vB.y-SHY_,ta=(a_-b_)*CA_,od=(a_+b_)*CA_,arm=step(abs(od),.17)*step(.05,ta),nz=(tq.a-.5);
+    float e=ta+nz*.13-.462;float sk=max(arm*smoothstep(-.004,.004,e),smoothstep(1.7735,1.7755,vB.y));su=1.-sk;float w=nz*.035+(tq.b-.3)*.004,fr=step(0.,vB.z);
+    float l1=mix(9.,abs(ax-(.055+(vB.y-1.06)*.40)+w),fr*step(1.0,vB.y)*step(vB.y,1.44)*(1.-arm)),l2=mix(9.,abs(ax-(.050+(vB.y-1.12)*.33)+w),(1.-fr)*step(1.06,vB.y)*step(vB.y,1.66)*(1.-arm));
+    float cx=.118+.1219*(1.045-vB.y);float l3=mix(9.,abs(vB.z-.004+w),step(vB.y,1.0)*step(cx,ax)),l4=mix(9.,abs(vB.z+.018+w),arm*step(0.,od)*step(.10,ta));
+    float ln=min(min(l1,l2),min(l3,l4));sGl=(smoothstep(.0052,.0012,ln)+.22*smoothstep(.022,.0,ln))*su;sGl+=arm*exp(-e*e*9000.)*.9+exp(-(vB.y-1.772)*(vB.y-1.772)*60000.)*.8;}
+   float wear=vX.z<-.5?0.:smoothstep(.55,.95,vX.x*.72+tq.a*.42);vec3 br=mix(vec3(.095,.050,.029),vec3(.205,.108,.057),tq.a);diffuseColor.rgb=mix(br*mix(.34,1.05,pl),vec3(.72,.43,.23),wear*.85);
+   float ck=tq.b*(1.-pl*.93)*(1.-su);diffuseColor.rgb*=1.-.75*ck;
+   if(vX.z<-.5){float side=smoothstep(.62,.95,abs(vBN.x))*step(abs(vB.x),.24),low=smoothstep(.62,.40,vB.y);vec3 bl=mix(vec3(.008,.044,.150),vec3(.005,.014,.048),clamp(side+low*.55,0.,1.));bl*=.90+.22*tq.a;diffuseColor.rgb=mix(diffuseColor.rgb*(.5+.5*ao),bl*mix(.26,1.18,ao),su);}if(vX.w>.5)diffuseColor.rgb=vec3(.02,.008,.004);`);
+  R('#include <roughnessmap_fragment>','float roughnessFactor=mix(.66,.43,pl)+.16*(.5-tq.a);roughnessFactor=mix(mix(roughnessFactor,.30,wear*.7),.50+.10*tq.a,su);');
+  R('#include <metalnessmap_fragment>','float metalnessFactor=mix(.45,.72,pl)*(1.-su);');
+  R('#include <normal_fragment_maps>','{vec3 g0=vec3(tA0.rg-.502,0.),g1=vec3(0.,tA1.g-.502,tA1.r-.502);normal=normalize(normal-vSk*mix(g0,g1,bk)*mix(1.15,.42,pl)*(vX.w>.5?0.:1.)*mix(1.,.16,su));if(su>.5){vec3 f0=vec3(texture2D(tA,vB.xy*11.).rg-.502,0.),f1=vec3(0.,texture2D(tA,vB.zy*11.).gr-.502);normal=normalize(normal-vSk*mix(f0,f1,bk)*.22);}}');
   R('#include <emissivemap_fragment>',`float fl=.80+.20*sin(uTime*2.3+vB.y*7.+tq.a*9.)+.14*sin(uTime*5.1-vB.y*13.+vB.x*8.);
-   float seam=smoothstep(.22,.95,vX.y);float vein=tq.b*(1.-pl)*smoothstep(.50,.74,tq.a+.20*vX.y+.10*uHeat);float g=max(seam*(.42+.45*tq.a),vein*.62)*uHeat*fl;
-   totalEmissiveRadiance+=mix(vec3(2.1,.17,.008),vec3(3.6,.80,.05),clamp(g,0.,1.))*g+vec3(1.3,.62,.14)*max(0.,g-1.);
+   float seam=max(smoothstep(.22,.95,vX.y)*(1.-.6*su),sGl);float vein=tq.b*(1.-pl)*(1.-su)*smoothstep(.50,.74,tq.a+.20*vX.y+.10*uHeat);float g=max(seam*(.42+.45*tq.a),vein*.62)*uHeat*fl;
+   totalEmissiveRadiance+=mix(vec3(2.1,.17,.008),vec3(3.6,.80,.05),clamp(g,0.,1.))*g+vec3(1.3,.62,.14)*max(0.,g-1.);{vec3 ev=normalize(vViewPosition);float rm=pow(1.-clamp(dot(normal,ev),0.,1.),3.);totalEmissiveRadiance+=mix(vec3(.10,.045,.02),vec3(.010,.045,.120),su)*rm*step(vX.w,.5);totalEmissiveRadiance+=vec3(.0004,.0024,.0080)*su*ao*ao;}
    if(vX.w>.5){if(vX.w<1.5)totalEmissiveRadiance=mix(vec3(2.2,.48,.02),vec3(3.8,1.35,.12),vX.x)*uEye;else if(vX.w<2.5)totalEmissiveRadiance=mix(vec3(1.9,.20,.01),vec3(4.4,1.5,.16),smoothstep(.35,.85,vX.x+.35*(tq.a-.5)+.16*sin(uTime*3.+vB.y*22.)))*uCore*fl;else totalEmissiveRadiance=vec3(2.4,.45,.03)*uMouth*vX.x;}`)})}
 
 // ---------------------------------------------------------------- the model
@@ -185,24 +206,6 @@ function buildBody(B){const b=new Buf(),A=lerp,I4=new M4(),v=new V3(),v2=new V3(
  const at=(i,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>new M4().compose(new V3(x,y,z),new Q4().setFromEuler(new T.Euler(rx,ry,rz)),new V3(1,1,1)).premultiply(B[i]);
  const tor=(x,y,z)=>torso(x,y,z),hipF=(x,y,z)=>smin(torso(x,y,z),min(legAt(x,y,z,1),legAt(x,y,z,-1)),.06);
  b.pl=1;
- // ---- torso plates; the gaps between them are the burning seams
- for(const s of[1,-1]){const P=(a0,a1,y0,y1,tl,tr,w,o)=>plate(b,y1<1.2&&a0>20?hipF:tor,I4,(u,q,t)=>{t.a=s*A(a0,a1,u)*D;t.y=A(y0,y1,q)+A(tl,tr,u)},w,o);
-  plate(b,tor,I4,(u,q,t)=>{const lo=1.440+.030*u-.016*sin(u*PI),hi=1.664-.030*u;t.a=s*A(A(15,8,q),86-8*q,u)*D;t.y=A(lo,hi,q)},CHEST,{nu:10,nv:7,th:.019,bev:.010,rc:.05});
-  for(let i=0;i<3;i++)P(2.6,38-i,1.112+i*.092,1.199+i*.092,-.012,.012,Wt,{nu:5,nv:4,th:.015,bev:.009,rc:.10});
-  for(let i=0;i<3;i++)P(41-i,86,1.148+i*.094,1.237+i*.094,.030,-.020,Wt,{nu:5,nv:3,th:.013,bev:.008,rc:.08});
-  P(89,129,1.262,1.640,.012,0,Wt,{nu:8,nv:12,th:.020,bev:.009,rc:.06});
-  P(131.5,177,1.492,1.695,.0,-.004,CHEST,{nu:10,nv:8,th:.024,bev:.010,rc:.05});
-  P(131.5,177,1.328,1.486,.018,-.010,Wt,{nu:6,nv:5,th:.016,bev:.009,rc:.06});
-  P(89,177,1.205,1.318,-.022,.004,Wt,{nu:7,nv:3,th:.014,bev:.009,rc:.06});
-  // pelvis
-  P(25,87,1.000,1.142,.030,-.012,p=>[[HIPS,.75],[HPJ+(s>0?1:0),.25]],{nu:6,nv:4,th:.015,bev:.009,rc:.08});P(90,177,1.085,1.196,-.02,.006,HIPS,{nu:8,nv:3,th:.014,bev:.009,rc:.06});
-  P(100,176,.930,1.078,.012,-.014,p=>[[HIPS,.6],[HPJ+(s>0?1:0),.4]],{nu:6,nv:4,th:.014,bev:.009,rc:.14});
-  // trapezius and neck
-  const T0=new M4().makeBasis(new V3(0,0,-s),new V3(s*.82,-.57,0).normalize(),new V3(s*.57,.82,0).normalize()).setPosition(s*.115,1.700,-.02);
-  plate(b,tor,T0,(u,q,t)=>{t.a=A(-62,66,u)*D;t.y=A(-.082,.085,q)},CHEST,{nu:6,nv:4,th:.015,bev:.009,rc:.10});
-  plate(b,(x,y,z)=>smin(neckF(x,y,z),torso(x,y,z),.02),I4,(u,q,t)=>{t.a=s*A(14,78,u)*D;t.y=A(1.700+.018*u,1.778+.028*u,q)},p=>[[NECK,1]],{nu:4,nv:3,th:.010,bev:.007,rc:.12,cz:.01});
-  plate(b,(x,y,z)=>smin(neckF(x,y,z),torso(x,y,z),.02),I4,(u,q,t)=>{t.a=s*A(88,174,u)*D;t.y=A(1.752,1.838,q)},p=>[[NECK,1]],{nu:6,nv:3,th:.011,bev:.007,rc:.12,cz:.01})}
- plate(b,tor,I4,(u,q,t)=>{const w=A(8,24,q);t.a=A(-w,w,u)*D;t.y=A(.965,1.100,q)},HIPS,{nu:4,nv:4,th:.017,bev:.009,rc:.06});
  // furnace: burning opening in the breastbone behind three slanted bars of uneven width
  b.sp=2;b.grid(9,11,(i,j,o)=>{const u=i/8*2-1,q=j/10,w=17*sin(A(.55,2.75,q));const a=u*w*D,y=A(1.392,1.622,q);let t=.3;for(let k=0;k<40;k++)t-=.9*torso(sin(a)*t,y,cos(a)*t);t+=.003;o.p.set(sin(a)*t,y,cos(a)*t);o.ref.set(sin(a),0,cos(a));o.e=(1-abs(u)**2)*(1-abs(2*q-1)**3);o.g=1},CHEST);b.sp=0;
  [[1.418,.030,.030],[1.487,.040,.026],[1.566,.026,.034]].forEach(([y,h,tilt],i)=>plate(b,tor,I4,(u,q,t)=>{t.a=A(-17+i*2,18-i*2,u)*D;t.y=y+q*h*(1-.25*u)+tilt*(u-.5)},CHEST,{nu:5,nv:2,th:.020,off:.004,bev:.008,rc:.12,sink:-.001}));
@@ -210,36 +213,26 @@ function buildBody(B){const b=new Buf(),A=lerp,I4=new M4(),v=new V3(),v2=new V3(
  for(let k=0;k<2;k++){const s=SX[k],a0=ARM[k],U0=a0+1,F=a0+2,Lg=LEG[k],MU=B[U0],MF=B[F],ML=B[Lg],MS=B[Lg+1],MP=B[PAD+k],MK=B[KNE+k];
   const aF=(x,y,z)=>armAt(x,y,z),lF=(x,y,z)=>legAt(x,y,z,s),ou=(d0,u,c=90)=>s*(c+A(-d0,d0,u))*D;
   const loc=(x,y,z)=>{const a=abs(x)-SHX,b2=y-SHY;return[a*cA+b2*sA,-a*sA+b2*cA,z-SHZ]};
-  const dome=(x,y,z)=>{const[o,q,w]=loc(x,y,z);return ell(o,q,w,.008,-.030,0,.096,.128,.100)};
-  plate(b,dome,MP,(u,q,o)=>{o.a=ou(96-10*q,u);o.y=A(-.058-.034*sin(u*PI),.084,q)},PAD+k,{nu:12,nv:8,th:.018,off:.004,bev:.011,rc:.05,cx:-s*.016,bump:(u,q)=>.008*(1-min(1,abs(u-.42)*5))*st(1,.4,q)});
-  plate(b,aF,MU,(u,q,o)=>{o.a=ou(80,u);o.y=A(-.150-.030*sin(u*PI),-.083-.022*sin(u*PI),q)},U0,{nu:8,nv:3,th:.016,off:.002,bev:.009,rc:.07});
-  plate(b,aF,MU,(u,q,o)=>{o.a=s*A(-48,82,u)*D;o.y=A(-.292,-.150-.02*u,q)},U0,{nu:6,nv:4,th:.012,bev:.008,rc:.12});
-  plate(b,aF,MU,(u,q,o)=>{o.a=s*A(86,222,u)*D;o.y=A(-.282,-.110,q)-.02*sin(u*PI)},U0,{nu:7,nv:4,th:.013,bev:.008,rc:.10});
-  plate(b,aF,B[ELB+k],(u,q,o)=>{o.a=(180+A(-60,60,u))*D;o.y=A(-.052,.050,q)},ELB+k,{nu:6,nv:4,th:.015,bev:.009,rc:.18,bump:(u,q)=>.010*sin(u*PI)*sin(q*PI)});
+  const dome=(x,y,z)=>{const[o,q,w]=loc(x,y,z);return ell(o,q,w,.018,-.046,.002,.112,.140,.118)};
+  if(k==0)plate(b,dome,MP,(u,q,o)=>{o.a=ou(96-10*q,u);o.y=A(-.058-.034*sin(u*PI),.084,q)},PAD+k,{nu:12,nv:8,th:.018,off:.004,bev:.011,rc:.05,cx:-s*.016,bump:(u,q)=>.008*(1-min(1,abs(u-.42)*5))*st(1,.4,q)});
   plate(b,aF,MF,(u,q,o)=>{o.a=ou(70,u,96);o.y=A(-.262,-.045+.028*sin(u*PI),q)},F,{nu:9,nv:7,th:.017,bev:.010,rc:.05,bump:(u,q)=>.007*(1-min(1,abs(u-.5)*4))});
   plate(b,aF,MF,(u,q,o)=>{o.a=s*(-90+A(-86,-2,u))*D;o.y=A(-.262,-.055,q)},F,{nu:5,nv:5,th:.012,bev:.008,rc:.08});
   plate(b,aF,MF,(u,q,o)=>{o.a=s*(-90+A(2,88,u))*D;o.y=A(-.262,-.062,q)},F,{nu:5,nv:5,th:.012,bev:.008,rc:.08});
   hand(b,B,k);
   const L=(a1,a2,y0,y1,dy,M,w,o)=>plate(b,lF,M,(u,q,t)=>{t.a=s*A(a1,a2,u)*D;t.y=A(y0,y1,q)+dy*u},w,o);
-  L(1,86,-.400,-.095,.050,ML,Lg,{nu:7,nv:7,th:.017,bev:.010,rc:.06,bump:(u,q)=>.005*sin(q*PI)});
-  L(-76,-2,-.392,-.150,.0,ML,Lg,{nu:5,nv:6,th:.014,bev:.009,rc:.08});
-  L(89,152,-.385,-.085,-.02,ML,Lg,{nu:5,nv:6,th:.015,bev:.009,rc:.08});
-  L(155,266,-.380,-.120,.0,ML,Lg,{nu:6,nv:5,th:.014,bev:.009,rc:.10});
-  L(50,112,-.098,-.010,-.010,ML,HPJ+k,{nu:5,nv:3,th:.014,off:.002,bev:.009,rc:.12});
-  plate(b,lF,MK,(u,q,o)=>{o.a=A(-66,66,u)*D;o.y=A(-.066-.018*sin(u*PI),.068+.022*sin(u*PI),q)},KNE+k,{nu:8,nv:5,th:.020,bev:.010,rc:.15,bump:(u,q)=>.008*(1-min(1,abs(q-.55)*4))});
-  plate(b,lF,MS,(u,q,o)=>{o.a=A(-72,72,u)*D;o.y=A(-.392,-.094+.030*sin(u*PI),q)},Lg+1,{nu:9,nv:8,th:.017,bev:.010,rc:.04,bump:(u,q)=>.011*(1-min(1,abs(u-.5)*3.2))});
-  for(const e of[1,-1])plate(b,lF,MS,(u,q,o)=>{o.a=(180+e*A(2,104,u))*D;o.y=A(-.375,-.070-.02*u,q)},Lg+1,{nu:6,nv:6,th:.014,bev:.009,rc:.08});
+  plate(b,lF,MS,(u,q,o)=>{o.a=A(-74,74,u)*D;o.y=A(-.398,-.165+.055*sin(u*PI),q)},Lg+1,{nu:9,nv:8,th:.015,bev:.010,rc:.04,bump:(u,q)=>.011*(1-min(1,abs(u-.5)*3.2))});
+  for(const e of[1,-1])plate(b,lF,MS,(u,q,o)=>{o.a=(180+e*A(2,102,u))*D;o.y=A(-.385,-.205-.03*u,q)},Lg+1,{nu:6,nv:6,th:.013,bev:.009,rc:.08});
   foot(b,B,k)}
  b.pl=1;head(b,B,at);
  // ---- raw crust under everything, hot next to the plates
  const nP=b.count,edge=[];for(let i=0;i<nP;i++)if(b.g[i]>.9&&b.s4[i]==0)edge.push(b.p[i*3],b.p[i*3+1],b.p[i*3+2]);
  const cell=new Map(),H=.05,K=(x,y,z)=>Math.floor(x/H)+','+Math.floor(y/H)+','+Math.floor(z/H);for(let i=0;i<edge.length;i+=3){const k=K(edge[i],edge[i+1],edge[i+2]);let c=cell.get(k);if(!c)cell.set(k,c=[]);c.push(i)}
  const near=(x,y,z)=>{let m=9;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(let l=-1;l<2;l++){const c=cell.get(K(x+i*H,y+j*H,z+l*H));if(c)for(const e of c)m=min(m,hyp(edge[e]-x,edge[e+1]-y,edge[e+2]-z))}return m};
- b.pl=0;
+ b.pl=-1;
  const skin=(f,bd,h,keep,w)=>{const{P,ix}=nets(f,bd,h),n=P.length/3,mp=new Int32Array(n).fill(-1),ok=new Uint8Array(n);for(let i=0;i<n;i++)ok[i]=keep(P[i*3],P[i*3+1],P[i*3+2])?1:0;
-  for(let t=0;t<ix.length;t+=3){if(!(ok[ix[t]]&&ok[ix[t+1]]&&ok[ix[t+2]]))continue;for(let e=0;e<3;e++){const i=ix[t+e];if(mp[i]<0){mp[i]=b.count;const x=P[i*3],y=P[i*3+1],z=P[i*3+2];grad(f,x,y,z,v);let ao=0;for(const q of[.03,.08])ao+=cl(f(x+v.x*q,y+v.y*q,z+v.z*q)/q);
-    b.p.push(x,y,z);b.n.push(v.x,v.y,v.z);b.uv.push(x,y);b.vtx(.45*st(.6,1,ao/2)*b.pl,b.pl?.0:st(.021,.003,near(x,y,z)));v2.set(x,y,z);b.weight(w(v2))}b.ix.push(mp[i])}}};
- skin((x,y,z)=>max(body(x,y,z),y-1.84,.14-y),[-.80,.09,-.26,.80,1.90,.22],.0325,(x,y,z)=>{const a=abs(x)-SHX,t=a*sA-(y-SHY)*cA;return!(y>1.80||y<.165||(t>UA+.262&&y>.95&&abs(x)>.4))},bodyW);
+  for(let t=0;t<ix.length;t+=3){if(!(ok[ix[t]]&&ok[ix[t+1]]&&ok[ix[t+2]]))continue;for(let e=0;e<3;e++){const i=ix[t+e];if(mp[i]<0){mp[i]=b.count;const x=P[i*3],y=P[i*3+1],z=P[i*3+2];grad(f,x,y,z,v);let ao=0;for(const q of b.pl<0?[.022,.055]:[.03,.08])ao+=cl(f(x+v.x*q,y+v.y*q,z+v.z*q)/q);
+    b.p.push(x,y,z);b.n.push(v.x,v.y,v.z);b.uv.push(x,y);b.vtx(b.pl<0?ao/2:.45*st(.6,1,ao/2)*b.pl,b.pl>0?.0:st(.021,.003,near(x,y,z)));v2.set(x,y,z);b.weight(w(v2))}b.ix.push(mp[i])}}};
+ skin((x,y,z)=>max(body(x,y,z),y-1.89,.14-y),[-.86,.09,-.30,.86,1.92,.26],.0245,(x,y,z)=>{const a=abs(x)-SHX,t=a*sA-(y-SHY)*cA;return!(y>1.86||y<.165||(t>UA+.262&&y>.95&&abs(x)>.4))},bodyW);
  b.pl=.955;const c=v.set(0,HCY,HCZ).clone();skin((x,y,z)=>max(smin(headF(x-c.x,y-c.y,z-c.z),neckF(x,y,z),.03),1.745-y),[-.13,1.71,-.16,.13,2.06,.22],.0122,(x,y,z)=>y>1.758&&!(y>HCY+.095&&hyp(x,z)<.01),headW);
  return b}
 
@@ -317,3 +310,4 @@ const EXHALE=pose({h:[0,-.12,.03,14,0,0],s:[12],c:[14],n:[12],d:[-10],R:[-8,2,-1
 const OVER=pose({h:[0,-.06,0,-3,0,0],s:[-4],c:[-5],n:[8],d:[6],R:[0,20,160,24,0,36,0,0,0,.25],L:[0,20,160,24,0,36,0,0,0,.25],r:[14,9,10,22,0,0],l:[14,9,10,22,0,0],fr:[-.23,-.06,0,0,-18,1],fl:[.23,.08,0,0,18,1]},NEUT);
 const g=(o,b=GUARD)=>pose(o,b);
 const PUNCHR=[[0,GUARD],[.5,g({h:[-.02,-.17,-.09,4,-46,0],s:[4,-8],c:[4,-14],n:[0,26],d:[-6,36],R:[-16,6,-8,46,30,118,60,0,0,1],L:[14,4,62,24,20,60,60,0,0,1],fr:[-.21,-.28,0,4,-40,1],fl:[.17,.24,0,0,4,1]})],[1,g({h:[-.03,-.15,.16,12,18,-2],s:[6,8],c:[4,10],n:[-2,-12],d:[-12,-22],R:[24,8,121,58,0,5,96,0,0,1],L:[-6,2,4,40,20,104,60,0,0,1],fr:[-.20,-.20,0,50,14,1],fl:[.17,.34,0,0,10,1]}),'in'],[1.28,g({h:[-.03,-.165,.18,16,24,-3],s:[8,10],c:[6,13],n:[-2,-14],d:[-14,-28],R:[26,6,112,50,0,14,96,0,0,1],L:[-8,2,0,40,20,100,60,0,0,1],fr:[-.20,-.20,0,54,18,1],fl:[.17,.34,0,0,10,1]}),'out'],[2,GUARD]];
+const PUNCHL=[[0,GUARD],[.5,g({h:[.02,-.16,-.06,5,18,0],s:[5,8],c:[5,14],n:[0,-12],d:[-8,-20],L:[-16,6,4,46,30,116,60,0,0,1],R:[14,4,52,26,20,70,60,0,0,1]})],[1,g({h:[.03,-.14,.14,11,-26,2],s:[6,-6],c:[4,-8],n:[-2,14],d:[-10,24],L:[24,8,120,60,0,5,96,0,0,1],R:[-6,2,8,40,20,104,60,0,0,1],fr:[-.21,-.24,0,34,-28,1],fl:[.16,.36,0,0,-2,1]}),'in'],[1.28,g({h:[.03,-.155,.16,14,-32,3],s:[8,-8],c:[6,-10],n:[-2,16],d:[-12,30],L:[26,6,112,52,0,14,96,0,0,1],R:[-8,2,4,40,20,100,60,0,0,1],fr:[-.21,-.24,0,38,-28,1],fl:[.16,.36,0,0,-2,1]}),'out'],[2,GUARD]];

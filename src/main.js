@@ -7,7 +7,7 @@ import {createView} from './view.js';import {createTitanMode} from './titanmode.
 const $=i=>document.getElementById(i),store=createStore();
 const view=createView($('c'),store),{scene,cam,gl}=view;
 const city=createCity(scene,{seed:7}),hero=createHero(scene);
-let auth=null;const sfx=(n,v=1,p,opt)=>{let pan=0,k=1;if(p&&p.isVector3){const dx=p.x-cam.position.x,dz=p.z-cam.position.z,d=Math.hypot(dx,dz)||1;pan=cl((dx*-Math.cos(cy.yaw)+dz*Math.sin(cy.yaw))/d,-1,1)*.7;k=cl(1.2-d/70,.05,1)}A.sfx(n,v*k,pan,opt)};
+let auth=null;const sfx=(n,v=1,p,opt)=>{let pan=0,k=1;if(p&&p.isVector3){const dx=p.x-cam.position.x,dz=p.z-cam.position.z,d=Math.hypot(dx,dz)||1;pan=cl((dx*-Math.cos(cy.yaw)+dz*Math.sin(cy.yaw))/d,-1,1)*.7;k=G.mode==='titan'?cl(1.25-d/150,.10,1):cl(1.2-d/70,.05,1);if(G.mode==='titan')opt={...opt,dist:d}}A.sfx(n,v*k,pan,opt)};
 const input=createInput($('c'),store),fx=view.fx;
 
 // ---------- player events: sound, rumble, dust
@@ -61,7 +61,7 @@ function results(win){G.state='results';input.releaseAll();A.quiet();const sc=Ma
   if(G.mode==='titan'){const q=TM.st,n=x=>Math.round(x).toLocaleString('en-US');hud.screen('results',{mode:'titan',win:true,title:'The fire goes out',rows:[['Damage',n(q.damage)],['Buildings',q.lots],['Vehicles',q.cars],['Longest streak',q.best],['Time',mm]].map(([label,value])=>({label,value:String(value)})),best:{value:q.damage,text:n(q.damage),better:'high'}});A.sfx('lose',.8);A.music('menu');return}
   hud.screen('results',{mode:G.mode,win,title:win?(G.mode==='fight'?'Docks cleared':'Drone down'):(G.mode==='fight'?'Beaten back':'It got away'),rows:rows.map(([label,value])=>({label,value:String(value)})),best:G.mode==='fight'?{value:sc,text:sc+' points',better:'high'}:win?{value:t,text:mm,better:'low'}:undefined});A.sfx(win?'win':'lose',1);A.music('menu')}
 function freeBest(){if(G.mode==='titan'&&TM.st.damage>0)hud.best('titan',TM.st.damage,Math.round(TM.st.damage).toLocaleString('en-US'));if(G.mode==='free'){const k=Math.round(G.topSpeed*3.6);if(k>30)hud.best('free',k,k+' km/h')}}
-function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='flow')P.flow=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v)}
+function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='flow')P.flow=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v);if(k==='aim'||k==='fly')TM.set(k,v)}
 P.flow=!!store.get('flow',true);
 const HINTS=[['Jump with {A}, then hold {RT} to fire a cable','Tap {Jump}, then hold {Swing} in the air to fire a cable',()=>G.swings>0],['Let go of {RT} as you rise to fly further','Let go of {Swing} as you rise to fly further',()=>G.swings>2],['Press {A} on a swing to leap off it','Tap {Jump} on a swing to leap off it',()=>P.jumpT<.1&&G.swings>3],['Hold {RB} to shorten the cable and speed up','Hold {Reel} to shorten the cable and speed up',()=>P.reeling],['Press {LT} to pull yourself to the marked ledge','Tap {Zip} to pull yourself to the marked ledge',()=>P.mode==='zip'],['Hold {RT} against a wall to run up it','Hold {Swing} against a wall to run up it',()=>P.mode==='wall'&&P.wallRun]];
 function mission(dt){if(G.over>0){G.over-=dt;if(G.over<=0)return results(G.stage==='won')}
@@ -120,7 +120,7 @@ function tick(dt,draw=true){const I=input.poll(dt);input.now=I;
   hd.zip=P.zipMark.ok&&P.mode!=='zip'&&!(G.stage==='fight'&&!air)?mark(t2.copy(P.zipMark.p).setY(P.zipMark.p.y-HIP),mk.zip,false):null;
   hd.anchor=null;if(P.mode==='air'&&!P.shot){if(P.preview.ok){hd.anchor=mark(P.preview.p,mk.anchor,false);if(hd.anchor)hd.anchor.ok=true}else{mk.anchor.x=innerWidth/2;mk.anchor.y=innerHeight*.3;mk.anchor.ok=false;hd.anchor=mk.anchor}}
   const dg=G.stage==='fight'?foes.danger():null;hd.danger=null;if(dg){t2.copy(dg.pos).y+=2.15;hd.danger=mark(t2,mk.danger,true);if(hd.danger)hd.danger.t=dg.warnT}
-  hd.cross=null;hd.alert=hd.damage=hd.carry=undefined;hd.objective=G.mode==='fight'?(G.stage==='go'?'Go to '+(G.arena.name||'the fight'):G.away?'Go back to the fight':G.stage==='fight'?'Defeat the Ropers':'Clear'):G.mode==='chase'?(G.reach?'Attack now':'Catch the drone'):'';hud.update(hd);
+  hd.cross=hd.lock=null;hd.alert=hd.damage=hd.carry=undefined;hd.objective=G.mode==='fight'?(G.stage==='go'?'Go to '+(G.arena.name||'the fight'):G.away?'Go back to the fight':G.stage==='fight'?'Defeat the Ropers':'Clear'):G.mode==='chase'?(G.reach?'Attack now':'Catch the drone'):'';hud.update(hd);
   if(draw)view.render(dt,P,G)}
 const TM=createTitanMode({scene,cam,city,tex:foes._kit?.tex,view,A,hud,input,G,cy,sfx,mark});
 const IDLE={lx:0,ly:0,mx:0,my:0};
@@ -132,7 +132,7 @@ const IDLE={lx:0,ly:0,mx:0,my:0};
   addEventListener('click',e=>{if(e.isTrusted&&performance.now()-at<900){e.stopImmediatePropagation();e.preventDefault()}},true)}
 let backT=0;window.onAppBack=()=>{const p=document.body.dataset.page;if(G.state==='menu'&&(p==='menu'||!p))return 1;input.back();return 0};
 addEventListener('blur',()=>{input.releaseAll();pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();A.sleepAudio(document.hidden)});
-A.setVolume(store.get('volume',.8));A.musicOn(store.get('music',true));view.setMode(store.get('gfx','auto'),city);hud.screen('loading');
+TM.set('aim',store.get('aim',2));TM.set('fly',store.get('fly','easy'));A.setVolume(store.get('volume',.8));A.musicOn(store.get('music',true));view.setMode(store.get('gfx','auto'),city);hud.screen('loading');
 window.__g={TM,G,P,PL,city,hero,foes,drone,cy,cam,view,input,hud,start,pause,menu,tick,gl,scene,T};
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||.016);view.measure(t-last,G.state==='play');last=t;tick(dt)}
 Promise.race([document.fonts?.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>{hero.update(.016,P);view.warm(city);menu();window.__ready=true;console.info('ready');if(!window.__test)requestAnimationFrame(t=>{last=t;loop(t)})});
