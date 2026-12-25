@@ -11,7 +11,7 @@
 //     Ashgar uses the same fields: swing boost, zip eye beams, jump rise, dive sink, attackP punch, heavyP slam or clap, trick freezing breath, reelP grab or throw
 //     lookActive   the player is turning the camera now (stays true .1 s after the last movement); lookMag 0..1 how hard
 //     In the two titan contexts a double tap on boost (any device) keeps `swing` true until boost is pressed again: boostLock is then true
-//     sink         D-pad down held (pad only)
+//     sink         fly down: the button for sprintT, held, in Ashgar's mode (pad only)
 //     source       'pad' | 'touch' | 'key'  (also document.body.dataset.source, and a window event 'cl-source')
 //   input.context('air'|'ground'|'fight'|'titanAir'|'titanGround')   which touch buttons show; cheap, may be called every frame
 //   input.rumble(strong 0..1, weak 0..1, ms)
@@ -177,7 +177,8 @@ export function createInput(canvas,store){
     const D=live.b;for(const k of['A','B','X','Y','LB','RB','L3','R3','ST','U','D','L','R'])D[k]=bv(g,m[k])>.5;D.RT=P.rt;D.LT=P.lt;live.lx=ax(g,0);live.ly=ax(g,1);live.rx=ax(g,rx);live.ry=ax(g,ry);
     if(quiet){if(listen){const k=CAN.find(k=>D[k]);if(!k)listen.free=true;else if(listen.free){const f=listen.cb;listen=null;quiet=false;releaseAll();f(k)}}return}
     {const B=bind[(wantCtx[0]==='t')?'ashgar':'calder'];for(const a in B)pad[a]=!!D[B[a]];pad.pause=D.ST}
-    let ml=dead(ax(g,0),ax(g,1),.16,v);P.mx=v.x;P.my=-v.y;
+    let ml=dead(ax(g,0),ax(g,1),.16,v);P.mx=v.x;P.my=-v.y;if(!menu){const hx=(bv(g,m.R)>.5?1:0)-(bv(g,m.L)>.5?1:0),hy=(bv(g,m.U)>.5?1:0)-(bv(g,m.D)>.5?1:0);if(hx||hy){const k=hx&&hy?.7072:1;P.mx=hx*k;P.my=hy*k}}   // the D-pad moves the hero as well
+
     const Rx=ax(g,rx),Ry=ax(g,ry);rest(Rx,Ry,dt);const ll=dead(Rx-still.ox,Ry-still.oy,cl(get('padDead',.1),.04,.35),v);
     {const a=Math.abs(v.x),b=Math.abs(v.y),m=.09*Math.max(a,b);if(a<b)v.x=Math.sign(v.x)*Math.max(0,a-m)/.91;else v.y=Math.sign(v.y)*Math.max(0,b-m)/.91}   // a sideways turn stays level although no thumb is quite straight
    
@@ -186,7 +187,7 @@ export function createInput(canvas,store){
     let du=bv(g,m.U)>.5,dd=bv(g,m.D)>.5,dl=bv(g,m.L)>.5,dr=bv(g,m.R)>.5;
     if(g.mapping!=='standard'){if(g.axes.length>=8){dl=dl||ax(g,6)<-.5;dr=dr||ax(g,6)>.5;du=du||ax(g,7)<-.5;dd=dd||ax(g,7)>.5}}
     let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const k in D)if(D[k]){used=true;break}
-    if(mdx||mdy)used=true;if(used){lastPadT=now();natUsed=true;setSource('pad')}P.sink=dd;
+    if(mdx||mdy)used=true;if(used){lastPadT=now();natUsed=true;setSource('pad')}
     if(menu){let d=du?'up':dd?'down':dl?'left':dr?'right':'';if(!d&&ml>.55)d=Math.abs(P.mx)>Math.abs(P.my)?P.mx>0?'right':'left':P.my>0?'up':'down';
       if(d!==nv.dir){nv.dir=d;nv.rep=.42;if(d)nav(d)}else if(d){nv.rep-=dt;if(nv.rep<=0){nv.rep=.11;nav(d)}}
       const ok=D.A,bk=D.B||D.ST;if(!ok)nb.ok=false;if(!bk)nb.back=false;                                    // Start leaves the pause screen too
@@ -223,7 +224,7 @@ export function createInput(canvas,store){
     const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}out.mx=mx;out.my=my;
     const sp=get('camSpeed',1),ps=get('padSpeed',1),inv=get('invertY',false)?-1:1;
     const e=1-Math.exp(-dt/SMOOTH),tx=penX*e,ty=penY*e;penX-=tx;penY-=ty;if(Math.abs(penX)+Math.abs(penY)<1e-5)penX=penY=0;lookX+=tx;lookY+=ty;
-    const mag=Math.max(dt?cl(Math.hypot(lookX,lookY)/dt/5):0,source==='pad'?P.mag:0);lookT=mag>.012?.1:Math.max(0,lookT-dt);out.lookMag=mag;out.sink=source==='pad'&&!!P.sink;out.lookActive=lookT>0;
+    const mag=Math.max(dt?cl(Math.hypot(lookX,lookY)/dt/5):0,source==='pad'?P.mag:0);lookT=mag>.012?.1:Math.max(0,lookT-dt);out.lookMag=mag;out.sink=source==='pad'&&ctx[0]==='t'&&pad.sprintT&&!block.sprintT;out.lookActive=lookT>0;
     out.lx=lookX*sp+(source==='pad'?P.lx*dt*ps:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*ps:0))*inv;lookX=lookY=0;
     for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
       const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
