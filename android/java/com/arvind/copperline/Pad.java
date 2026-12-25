@@ -209,6 +209,7 @@ final class Pad implements InputManager.InputDeviceListener {
 
   boolean motion(MotionEvent e) {
     if (pointer(e)) return true;
+    if (e.getDevice() != null && e.getDevice().getName() != null && e.getDevice().getName().toLowerCase(Locale.ROOT).contains("motion sensor")) return true; // tilting the controller is not a stick
     if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getActionMasked() != MotionEvent.ACTION_MOVE) return false;
     lastEvent = SystemClock.uptimeMillis();
     synchronized (rawTouch) {
