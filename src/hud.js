@@ -17,7 +17,7 @@
 //   hud.flash('hurt'|'perfect')
 // Settings (saved in store, then actions.setting(key,value)): camSpeed .4..2 (1), invertY false, volume 0..1 (.8), music true, gfx 'auto'|'low'|'medium'|'high', assist false
 import {ICONS} from './input.js';
-export const DEFAULTS={camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',assist:false};
+export const DEFAULTS={camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true};
 
 export function createStore(prefix='copperline.'){
   const mem=new Map();
@@ -90,7 +90,7 @@ export function createHud(store,actions={}){
   slider('volume','Volume',0,1,.05,v=>Math.round(v*100)+'%');
   choice('music','Music',onoff);
   choice('gfx','Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']]);
-  choice('assist','Swing help',onoff,'Finds better anchors for you');
+  choice('flow','Swing style',[[true,'Flowing'],[false,'Simulation']],'Simulation is a pure rope, harder');
 
   /* ---------- controls page ---------- */
   const PADSVG=(()=>{let s='';const L=[],R=[];
