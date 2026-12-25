@@ -7,8 +7,10 @@
 //                  With forward=(sin a,0,cos a) looking right means yaw -= lx.
 //     swing        RT / big button / Shift / left mouse, held.  sprint = L3 toggle OR swing held (use it on the ground)
 //     jump,jumpP,jumpR  zipP  attackP  heavyP  dodgeP  dive(B held)  trick(LB held)  reel(RB held)  resetP(R3)  pauseP(Start, Esc, pad unplugged)
+//     zip (LT held)  reelP (RB pressed)
+//     Ashgar uses the same fields: swing boost, zip eye beams, jump rise, dive sink, attackP punch, heavyP slam or clap, trick freezing breath, reelP grab or throw
 //     source       'pad' | 'touch' | 'key'  (also document.body.dataset.source, and a window event 'cl-source')
-//   input.context('air'|'ground'|'fight')   which touch buttons show; cheap, may be called every frame
+//   input.context('air'|'ground'|'fight'|'titanAir'|'titanGround')   which touch buttons show; cheap, may be called every frame
 //   input.rumble(strong 0..1, weak 0..1, ms)
 //   input.releaseAll()             drop everything; what is still held on the pad counts again only after it was let go
 //   input.back()                   for the Android back key: pause in play, "back" in menus
@@ -30,16 +32,29 @@ export const ICONS={
   dive:svg('<path d="M12 3v16M6 13l6 6 6-6M5 4v4M19 4v4"/>'),
   trick:svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.700M17.6 2v4.700h-4.7"/>'),
   attack:svg('<path d="M12 2.500v5M12 16.500v5M2.5 12h5M16.5 12h5M5.5 5.500L8.8 8.800M15.2 15.200l3.3 3.300M18.5 5.500l-3.3 3.300M8.8 15.200l-3.3 3.3"/>'),
+  fly:svg('<path d="M12 21V6M6.5 11.5L12 6l5.5 5.5M5 3h14"/>'),
+  down:svg('<path d="M12 3v15M6.5 12.5L12 18l5.5-5.500M5 21h14"/>'),
+  beams:svg('<path d="M3 7.500c2-2.3 5-2.3 7 0M14 7.500c2-2.3 5-2.3 7 0M6.5 11L11 21M17.5 11L13 21"/>'),
+  boost:svg('<path d="M4 15.500L12 8l8 7.500M4 21l8-7.5 8 7.500M12 2.500v1.5"/>'),
+  punch:svg('<path d="M3 9.500h8.500M3 14.500h8.500M14 5.500h4.500L21.5 9v6l-3 3.500H14L11.5 15V9z"/>'),
+  slam:svg('<path d="M12 2.500V14M7 9.500l5 5 5-5M2.5 18.500l4.5 2M21.5 18.500l-4.5 2M12 18v3.5"/>'),
+  clap:svg('<path d="M9.5 6v12M14.5 6v12M6 8.500c-1.5 2.3-1.5 4.7 0 7M18 8.500c1.5 2.3 1.5 4.7 0 7M3 6c-2 4-2 8 0 12M21 6c2 4 2 8 0 12"/>'),
+  freeze:svg('<path d="M12 3v18M4.2 7.500l15.6 9M19.8 7.500l-15.6 9M9.5 4.500L12 7l2.5-2.500M9.5 19.500L12 17l2.5 2.5"/>'),
+  grab:svg('<path d="M4 12.500l2-4.500h12l2 4.500v4H4zM7 16.500v2M17 16.500v2M8 4.500l4-2.5 4 2.5"/>'),
+  throw:svg('<path d="M3 19c3-8 8-11.5 16-11.500M13.5 3l5.5 4.5-4.5 5.500M3 12.500h4M3 7.500h6"/>'),
   heavy:svg('<path d="M12 2.500v10M7.5 8.500l4.5 4.5 4.5-4.500M3 16.500l4 1.500M21 16.500l-4 1.500M8 21.500h8"/>')};
-// Slots sit at fixed places (CSS .s0 to .s5) and only their action changes, so the thumb never has to look for them.
+// Slots sit at fixed places (CSS .s0 to .s7) and only their action changes, so the thumb never has to look for them.
 const CTX={
   ground:[['swing','Run','run'],['jump','Jump'],['zip','Zip'],['attack','Attack'],['dodge','Dodge'],null],
   air:[['swing','Swing'],['jump','Jump'],['zip','Zip'],['reel','Reel'],['dodge','Dive','dive'],['trick','Trick']],
-  fight:[['attack','Attack'],['dodge','Dodge'],['heavy','Heavy'],['swing','Swing'],['jump','Jump'],['zip','Zip']]};
+  fight:[['attack','Attack'],['dodge','Dodge'],['heavy','Heavy'],['swing','Swing'],['jump','Jump'],['zip','Zip']],
+  titanAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Slam','slam'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
+  titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],null,['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']]};
+const THROW=['reel','Throw','throw'];
 const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.05,PITCH=2.1,STICK=52;
 
 export function createInput(canvas,store){
-  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,sprint:false,resetP:false,pauseP:false,source:'key'};
+  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,resetP:false,pauseP:false,source:'key'};
   const body=document.body,get=(k,d)=>store&&store.get?store.get(k,d):d,inMenu=()=>!!body.dataset.screen&&body.dataset.screen!=='play';
   const zero=()=>Object.fromEntries(ACTS.map(a=>[a,false]));
   const key=zero(),tap=zero(),tch=zero(),pad=zero(),prev=zero(),block=zero();
@@ -58,17 +73,18 @@ export function createInput(canvas,store){
     if(KEYS[e.code]||/^Key[WASD]$|^Arrow/.test(e.code)){e.preventDefault();setSource('key');if(!e.repeat){down.add(e.code);const a=KEYS[e.code];if(a)tap[a]=true}}
   });
   addEventListener('keyup',e=>down.delete(e.code));
-  let mouseL=false;
+  let mouseL=false,mouseR=false;
   addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||inMenu())return;lookX+=e.movementX*MOUSE_PX;lookY-=e.movementY*MOUSE_PX});
 
   /* ---------- touch ---------- */
   let layer=document.getElementById('touch');
   if(!layer){layer=document.createElement('div');layer.id='touch';body.appendChild(layer)}
   const base=document.createElement('div'),knob=document.createElement('i');base.className='stick idle';base.appendChild(knob);layer.appendChild(base);
-  const slots=[];for(let i=0;i<6;i++){const el=document.createElement('div');el.className='tb s'+i;layer.appendChild(el);slots.push({el,act:null,shown:'',want:null,id:null,x:0,y:0,r:0})}
-  const fingers=new Map();let stick=null,ctx='',wantCtx='air',wantT=0;
-  function paint(s,i){const d=CTX[ctx][i];const k=d?d[1]:'';if(s.shown===k)return;s.shown=k;s.act=d?d[0]:null;s.el.classList.toggle('off',!d);if(d)s.el.innerHTML=ICONS[d[2]||d[0]]+'<b>'+d[1]+'</b>'}
+  const slots=[];for(let i=0;i<8;i++){const el=document.createElement('div');el.className='tb s'+i;layer.appendChild(el);slots.push({el,act:null,shown:null,id:null,x:0,y:0,r:0})}
+  const fingers=new Map();let stick=null,carry=false,ctx='',wantCtx='air',wantT=0;
+  function paint(s,i){const d=carry&&i===5&&ctx[0]==='t'?THROW:CTX[ctx][i];const k=d?d[1]:'';if(s.shown===k)return;s.shown=k;s.act=d?d[0]:null;s.el.classList.toggle('off',!d);if(d)s.el.innerHTML=ICONS[d[2]||d[0]]+'<b>'+d[1]+'</b>'}
   function applyCtx(c){ctx=c;slots.forEach((s,i)=>{if(s.id===null)paint(s,i)})}            // a button under a thumb keeps its job until it is let go
+  addEventListener('cl-carry',e=>{carry=!!e.detail;applyCtx(ctx)});                             // hud.update({carry}) sends this: Grab becomes Throw
   function measure(){for(const s of slots){const r=s.el.getBoundingClientRect();s.x=r.left+r.width/2;s.y=r.top+r.height/2;s.r=r.width/2}}
   function restStick(){stick=null;base.className='stick idle';base.style.transform='';knob.style.transform='';}
   function press(s,on,id){s.id=on?id:null;if(s.act)tch[s.act]=on;if(on&&s.act)tap[s.act]=true;s.el.classList.toggle('on',on);if(!on)paint(s,slots.indexOf(s))}
@@ -76,6 +92,7 @@ export function createInput(canvas,store){
   function dropTouches(){for(const id of [...fingers.keys()])dropFinger(id);for(const a of ACTS)tch[a]=false}
   addEventListener('pointerdown',e=>{
     if(e.pointerType==='mouse'){setSource('key');if(inMenu()||e.target.closest&&e.target.closest('button'))return;
+      if(e.button===2){mouseR=true;tap.zip=true}
       if(e.button===0){mouseL=true;tap.swing=true;if(document.pointerLockElement!==canvas&&canvas.requestPointerLock)try{const p=canvas.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(_){}}return}
     setSource('touch');if(inMenu()||e.target.closest&&e.target.closest('button'))return;
     e.preventDefault();measure();dropFinger(e.pointerId);
@@ -90,8 +107,8 @@ export function createInput(canvas,store){
   addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f)return;const dx=e.clientX-f.x,dy=e.clientY-f.y;
     if(f===stick){f.x=e.clientX;f.y=e.clientY;moveKnob();return}
     if(!f.moved){if(Math.hypot(e.clientX-f.sx,e.clientY-f.sy)<(f.slot?9:3))return;f.moved=true;f.x=e.clientX;f.y=e.clientY;return}
-    f.x=e.clientX;f.y=e.clientY;if(f.look||f.slot&&f.slot.act==='swing'){lookX+=dx*LOOK_PX;lookY-=dy*LOOK_PX*.85}});
-  const up=e=>{if(e.pointerType==='mouse'){if(e.button===0||e.type==='pointercancel')mouseL=false;return}dropFinger(e.pointerId)};
+    f.x=e.clientX;f.y=e.clientY;if(f.look||f.slot&&(f.slot.act==='swing'||ctx[0]==='t'&&(f.slot.act==='zip'||f.slot.act==='trick'))){lookX+=dx*LOOK_PX;lookY-=dy*LOOK_PX*.85}});
+  const up=e=>{if(e.pointerType==='mouse'){if(e.button===0||e.type==='pointercancel')mouseL=false;if(e.button===2||e.type==='pointercancel')mouseR=false;return}dropFinger(e.pointerId)};
   addEventListener('pointerup',up);addEventListener('pointercancel',up);
   const noneLeft=e=>{if(e.touches.length===0)dropTouches()};addEventListener('touchend',noneLeft);addEventListener('touchcancel',noneLeft);   // Android can lose a pointerup
   addEventListener('contextmenu',e=>e.preventDefault());
@@ -134,11 +151,11 @@ export function createInput(canvas,store){
       if(ok&&!nv.ok&&!block.jump)nav('ok');if(bk&&!nv.back&&!block.dodge&&!block.pause)nav('back');nv.ok=ok;nv.back=bk}
     else nv.dir=''}
 
-  function releaseAll(){down.clear();mouseL=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=0;sprintOn=false;P.push=0;
+  function releaseAll(){down.clear();mouseL=mouseR=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=0;sprintOn=false;P.push=0;
     for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false}
   addEventListener('blur',releaseAll);addEventListener('pagehide',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
   addEventListener('orientationchange',dropTouches);
-  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){mouseL=false;if(!inMenu()&&source==='key'&&lastLock)forcePause=true}lastLock=document.pointerLockElement===canvas});let lastLock=false;
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){mouseL=mouseR=false;if(!inMenu()&&source==='key'&&lastLock)forcePause=true}lastLock=document.pointerLockElement===canvas});let lastLock=false;
 
   function poll(dt){
     dt=cl(dt||0,0,.1);const menu=inMenu();
@@ -146,7 +163,7 @@ export function createInput(canvas,store){
     readPad(dt,menu);
     if(menu){for(const a of ACTS){if(!pad[a])block[a]=false;tap[a]=prev[a]=false}for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false;lookX=lookY=0;forcePause=false;return out}
     if(wantCtx!==ctx&&(wantT+=dt)>.12)applyCtx(wantCtx);
-    key.swing=mouseL;for(const a of ACTS)if(a!=='swing')key[a]=false;for(const c of down){const a=KEYS[c];if(a)key[a]=true}
+    for(const a of ACTS)key[a]=false;key.swing=mouseL;key.zip=mouseR;for(const c of down){const a=KEYS[c];if(a)key[a]=true}
     let mx=0,my=0;const k=(a,b)=>down.has(a)||down.has(b)?1:0;mx=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft');my=k('KeyW','ArrowUp')-k('KeyS','ArrowDown');
     if(stick){const l=dead((stick.x-stick.sx)/STICK,(stick.y-stick.sy)/STICK,.14,v);if(l){mx+=v.x;my-=v.y}}
     if(source==='pad'){mx+=P.mx;my+=P.my}
@@ -155,8 +172,8 @@ export function createInput(canvas,store){
     out.lx=lookX*sp+(source==='pad'?P.lx*dt*sp:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*sp:0))*inv;lookX=lookY=0;
     for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
       const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
-      switch(a){case 'swing':out.swing=on;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
-        case 'dodge':out.dive=on;out.dodgeP=p;break;case 'trick':out.trick=on;break;case 'reel':out.reel=on;break;case 'sprintT':if(p)sprintOn=!sprintOn;break;case 'reset':out.resetP=p;break;case 'pause':out.pauseP=p}}
+      switch(a){case 'swing':out.swing=on;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zip=on;out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
+        case 'dodge':out.dive=on;out.dodgeP=p;break;case 'trick':out.trick=on;break;case 'reel':out.reel=on;out.reelP=p;break;case 'sprintT':if(p)sprintOn=!sprintOn;break;case 'reset':out.resetP=p;break;case 'pause':out.pauseP=p}}
     sprintIdle=ml<.2?sprintIdle+dt:0;if(sprintIdle>.35)sprintOn=false;out.sprint=sprintOn||out.swing;
     if(forcePause){out.pauseP=true;forcePause=false}
     return out}

@@ -3,7 +3,7 @@ import {SUN,C,U} from './env.js';
 import {V,cl,lerp,rr,damp,angd,smooth} from './util.js';
 import {createCity} from './city.js';import {createHero} from './hero.js';import {createFoes,createDrone} from './foes.js';
 import {createInput} from './input.js';import {createHud,createStore} from './hud.js';import * as A from './audio.js';import {createPlayer,HIP} from './player.js';
-import {createView} from './view.js';
+import {createView} from './view.js';import {createTitanMode} from './titanmode.js';
 const $=i=>document.getElementById(i),store=createStore();
 const view=createView($('c'),store),{scene,cam,gl}=view;
 const city=createCity(scene,{seed:7}),hero=createHero(scene);
@@ -52,14 +52,15 @@ function droneStrike(dt){const I=input.now,s=G.strike;const d=drone.pos.distance
 const hud=createHud(store,{start,resume,menu,restart(){start(G.mode)},setting,pause,ui:k=>{A.initAudio();A.sfx(k==='ok'?'uiOk':k==='punch'?'uiPunch':'ui',1)}});
 function nextArena(){let best=null,bd=1e9;for(const a of city.arenas){if(a===G.arena||G.seen.has(a))continue;const d=Math.abs(Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-190);if(d<bd){bd=d;best=a}}if(!best){G.seen.clear();best=city.arenas[Math.random()*city.arenas.length|0]}G.arena=best;G.seen.add(best);G.stage='go'}
 function start(mode){console.info('start '+mode);A.initAudio();foes.clear();drone.stop();Object.assign(G,{mode,state:'play',time:0,combo:0,comboT:0,comboBest:0,score:0,swings:0,tricks:0,chainBest:0,topSpeed:0,wave:0,arena:null,seen:new Set(),stage:'',crit:0,lost:0,slam:false,buf:null,strike:null,over:0,slow:0,ts:1,tut:0,tutT:0,left:180});P.hp=100;P.dead=false;P.frozen=false;P.chain=0;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=cy.yaw=s.yaw;cy.pitch=-.12;cy.snap=true;
-  if(mode==='fight'){G.wave=1;nextArena()}if(mode==='chase'){drone.start(P);hud.toast('Catch the drone','Get close, then attack')}A.music(mode);hud.screen('play',{mode});input.releaseAll()}
+  const ti=mode==='titan';hero.setVisible(!ti);if(ti)TM.start();else TM.stop();if(mode==='fight'){G.wave=1;nextArena()}if(mode==='chase'){drone.start(P);hud.toast('Catch the drone','Get close, then attack')}A.music(mode);hud.screen('play',{mode});input.releaseAll()}
 function resume(){if(G.state!=='pause')return;G.state='play';hud.screen('play',{mode:G.mode});A.music(G.mode);A.initAudio();input.releaseAll()}
-function menu(){freeBest();A.quiet();G.state='menu';G.mode='menu';foes.clear();drone.stop();P.dead=false;P.hp=100;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=s.yaw;cy.yaw=s.yaw+2.5;hud.screen('menu');A.music('menu')}
+function menu(){freeBest();A.quiet();G.state='menu';G.mode='menu';TM.stop();hero.setVisible(true);foes.clear();drone.stop();P.dead=false;P.hp=100;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=s.yaw;cy.yaw=s.yaw+2.5;hud.screen('menu');A.music('menu')}
 function pause(){if(G.state!=='play')return;G.state='pause';freeBest();hud.screen('pause',{mode:G.mode});input.releaseAll();A.quiet();A.music('off')}
 function results(win){G.state='results';input.releaseAll();A.quiet();const sc=Math.round(G.score),t=G.time,mm=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'),kmh=Math.round(G.topSpeed*3.6)+' km/h';
   const rows=G.mode==='fight'?[['Fights won',(win?4:G.wave-1)+' of 4'],['Longest combo',G.comboBest],['Time',mm],['Top speed',kmh]]:[['Drone hits',(3-Math.max(0,drone.hp))+' of 3'],['Cables fired',G.swings],['Tricks',G.tricks],['Top speed',kmh]];
+  if(G.mode==='titan'){const q=TM.st,n=x=>Math.round(x).toLocaleString('en-US');hud.screen('results',{mode:'titan',win:true,title:'The fire goes out',rows:[['Damage',n(q.damage)],['Buildings',q.lots],['Vehicles',q.cars],['Longest streak',q.best],['Time',mm]].map(([label,value])=>({label,value:String(value)})),best:{value:q.damage,text:n(q.damage),better:'high'}});A.sfx('lose',.8);A.music('menu');return}
   hud.screen('results',{mode:G.mode,win,title:win?(G.mode==='fight'?'Docks cleared':'Drone down'):(G.mode==='fight'?'Beaten back':'It got away'),rows:rows.map(([label,value])=>({label,value:String(value)})),best:G.mode==='fight'?{value:sc,text:sc+' points',better:'high'}:win?{value:t,text:mm,better:'low'}:undefined});A.sfx(win?'win':'lose',1);A.music('menu')}
-function freeBest(){if(G.mode==='free'){const k=Math.round(G.topSpeed*3.6);if(k>30)hud.best('free',k,k+' km/h')}}
+function freeBest(){if(G.mode==='titan'&&TM.st.damage>0)hud.best('titan',TM.st.damage,Math.round(TM.st.damage).toLocaleString('en-US'));if(G.mode==='free'){const k=Math.round(G.topSpeed*3.6);if(k>30)hud.best('free',k,k+' km/h')}}
 function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='flow')P.flow=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v)}
 P.flow=!!store.get('flow',true);
 const HINTS=[['Jump with {A}, then hold {RT} to fire a cable','Tap {Jump}, then hold {Swing} in the air to fire a cable',()=>G.swings>0],['Let go of {RT} as you rise to fly further','Let go of {Swing} as you rise to fly further',()=>G.swings>2],['Press {A} on a swing to leap off it','Tap {Jump} on a swing to leap off it',()=>P.jumpT<.1&&G.swings>3],['Hold {RB} to shorten the cable and speed up','Hold {Reel} to shorten the cable and speed up',()=>P.reeling],['Press {LT} to pull yourself to the marked ledge','Tap {Zip} to pull yourself to the marked ledge',()=>P.mode==='zip'],['Hold {RT} against a wall to run up it','Hold {Swing} against a wall to run up it',()=>P.mode==='wall'&&P.wallRun]];
@@ -98,9 +99,10 @@ const hd={mode:'',target:null,zip:null,anchor:null,danger:null},mk={target:{},zi
 function mark(p,o,edge){t1.copy(p).project(cam);const w=innerWidth,h=innerHeight,front=t1.z<1;let x=(t1.x*.5+.5)*w,y=(.5-t1.y*.5)*h,on=front&&x>30&&x<w-30&&y>30&&y<h-30;if(!on&&!edge)return null;if(!on){let dx=t1.x*(front?1:-1),dy=-t1.y*(front?1:-1);if(!front&&Math.abs(dy)<.2)dy=1;const k=Math.min((w/2-46)/Math.max(1e-3,Math.abs(dx)*w/2),(h/2-46)/Math.max(1e-3,Math.abs(dy)*h/2));x=w/2+dx*w/2*k;y=h/2+dy*h/2*k;o.edge=Math.atan2(dy*h,dx*w)}else o.edge=null;o.x=x;o.y=y;o.on=on;return o}
 function tick(dt,draw=true){const I=input.poll(dt);input.now=I;
   if(I.pauseP&&G.state==='play'){pause();return}
-  if(G.state==='pause'||G.state==='results'||G.state==='loading'){if(draw)view.render(dt,P,G,true);return}
-  G.hs-=dt;G.slow-=dt;G.ts=damp(G.ts,G.over>0&&P.dead?.3:G.slow>0?.32:1,G.slow>0?18:7,dt);const wdt=dt*(G.hs>0?.05:G.ts);G.time+=wdt;U.time.value+=wdt;
+  if(G.state==='pause'||G.state==='results'||G.state==='loading'){if(draw)view.render(dt,G.mode==='titan'?TM.PP:P,G,true);return}
+  G.hs-=dt;G.slow-=dt;G.ts=damp(G.ts,G.over>0&&(P.dead||TM.S.dead)?.3:G.slow>0?.32:1,G.slow>0?18:7,dt);const wdt=dt*(G.hs>0?.05:G.ts);G.time+=wdt;U.time.value+=wdt;
   if(G.state==='menu'){P.time+=dt;hero.update(dt,P);menuCam(dt);view.cable(P,null,dt);city.update(dt,cam.position);view.render(dt,P,G);return}
+  if(G.mode==='titan'){TM.tick(dt,wdt,I);if(G.over>0){G.over-=dt;if(G.over<=0){TM.PP.speed=0;return results(false)}}TM.hudData(hd);hud.update(hd);if(draw)view.render(dt,TM.PP,G);return}
   if(!P.dead){if(G.mode==='chase'?!droneStrike(wdt):true)combat(wdt)}else P.atk=null;
   if(!G.strike){I.trick=I.trick;PL.update(wdt,I,cy)}else{P.time+=wdt;P.speed=P.vel.length()}
   G.topSpeed=Math.max(G.topSpeed,P.speed);foes.update(wdt,P);if(drone.active||G.mode==='chase')drone.update(wdt,P);
@@ -118,8 +120,9 @@ function tick(dt,draw=true){const I=input.poll(dt);input.now=I;
   hd.zip=P.zipMark.ok&&P.mode!=='zip'&&!(G.stage==='fight'&&!air)?mark(t2.copy(P.zipMark.p).setY(P.zipMark.p.y-HIP),mk.zip,false):null;
   hd.anchor=null;if(P.mode==='air'&&!P.shot){if(P.preview.ok){hd.anchor=mark(P.preview.p,mk.anchor,false);if(hd.anchor)hd.anchor.ok=true}else{mk.anchor.x=innerWidth/2;mk.anchor.y=innerHeight*.3;mk.anchor.ok=false;hd.anchor=mk.anchor}}
   const dg=G.stage==='fight'?foes.danger():null;hd.danger=null;if(dg){t2.copy(dg.pos).y+=2.15;hd.danger=mark(t2,mk.danger,true);if(hd.danger)hd.danger.t=dg.warnT}
-  hd.objective=G.mode==='fight'?(G.stage==='go'?'Go to '+(G.arena.name||'the fight'):G.away?'Go back to the fight':G.stage==='fight'?'Defeat the Ropers':'Clear'):G.mode==='chase'?(G.reach?'Attack now':'Catch the drone'):'';hud.update(hd);
+  hd.cross=null;hd.alert=hd.damage=hd.carry=undefined;hd.objective=G.mode==='fight'?(G.stage==='go'?'Go to '+(G.arena.name||'the fight'):G.away?'Go back to the fight':G.stage==='fight'?'Defeat the Ropers':'Clear'):G.mode==='chase'?(G.reach?'Attack now':'Catch the drone'):'';hud.update(hd);
   if(draw)view.render(dt,P,G)}
+const TM=createTitanMode({scene,cam,city,tex:foes._kit?.tex,view,A,hud,input,G,cy,sfx,mark});
 const IDLE={lx:0,ly:0,mx:0,my:0};
 
 // ---------- start
@@ -130,6 +133,6 @@ const IDLE={lx:0,ly:0,mx:0,my:0};
 let backT=0;window.onAppBack=()=>{const p=document.body.dataset.page;if(G.state==='menu'&&(p==='menu'||!p))return 1;input.back();return 0};
 addEventListener('blur',()=>{input.releaseAll();pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();A.sleepAudio(document.hidden)});
 A.setVolume(store.get('volume',.8));A.musicOn(store.get('music',true));view.setMode(store.get('gfx','auto'),city);hud.screen('loading');
-window.__g={G,P,PL,city,hero,foes,drone,cy,cam,view,input,hud,start,pause,menu,tick,gl,scene,T};
+window.__g={TM,G,P,PL,city,hero,foes,drone,cy,cam,view,input,hud,start,pause,menu,tick,gl,scene,T};
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||.016);view.measure(t-last,G.state==='play');last=t;tick(dt)}
 Promise.race([document.fonts?.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>{hero.update(.016,P);view.warm(city);menu();window.__ready=true;console.info('ready');if(!window.__test)requestAnimationFrame(t=>{last=t;loop(t)})});
