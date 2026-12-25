@@ -57,7 +57,7 @@ sticks=[0,1,2,5]
 p=subprocess.Popen(['adb','shell','uinput','-'],stdin=subprocess.PIPE,text=True)
 def send(o): p.stdin.write(json.dumps(o)+'\n');p.stdin.flush()
 send({"id":1,"command":"register","name":"Xbox Wireless Controller","vid":0x045e,"pid":0x0b13,"bus":"bluetooth","configuration":[{"type":100,"data":[1,3]},{"type":101,"data":keys},{"type":103,"data":sticks+[9,10,16,17]}],"abs_info":[ax(c,-32768,32767) for c in sticks]+[ax(9,0,1023),ax(10,0,1023),ax(16,-1,1),ax(17,-1,1)]})
-time.sleep(6)
+time.sleep(1.5);open('shots/t5-connected.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=60).stdout);time.sleep(5)
 def ev(*q): send({"id":1,"command":"inject","events":[x for t in q for x in t]+[0,0,0]})
 def shot(n): open('shots/'+n+'.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=60).stdout)
 ev((3,1,-9000));time.sleep(2);ev((3,1,0));time.sleep(2);shot('t5-pad')
@@ -72,5 +72,6 @@ adb shell pidof $A > shots/pid.txt
 cat shots/log.txt shots/pid.txt
 test -s shots/pid.txt || exit 1
 grep -q "pad look native" shots/log.txt || { echo 'the controller did not work'; exit 1; }
+grep -q "pad connected" shots/log.txt || { echo 'the controller was not announced'; exit 1; }
 grep -q "start free" shots/log.txt || { echo 'play never started'; exit 1; }
 python3 /tmp/drawn.py shots/[0-9]-*.png
