@@ -55,7 +55,7 @@ export function createView(cv,store){
     #include <colorspace_fragment>
     gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy+fract(tm)*60.,vec2(12.98,78.23)))*43758.5)-.5)*.012;}`);
   const pass=(m,to)=>{quad.material=m;gl.setRenderTarget(to);gl.render(fs,fcam)};
-  let q=2,want=-1,auto=true,pr=1,post=true,cityRef=null,fT=0,fN=0,bad=0,good=0;
+  let q=2,want=-1,auto=true,pr=1,post=true,cityRef=null,fT=0,fN=0,bad=0;
   // step 0 is the best picture, 5 the fastest
   const STEP=[{pr:1.6,ms:4,sh:2048,post:1,c:2},{pr:1.35,ms:4,sh:2048,post:1,c:1},{pr:1.15,ms:2,sh:1024,post:1,c:1},{pr:1,ms:2,sh:1024,post:1,c:1},{pr:.85,ms:0,sh:1024,post:1,c:0},{pr:.75,ms:0,sh:512,post:0,c:0}];
   function size(){const w=innerWidth,h=innerHeight;if(!w||!h)return;const s=STEP[q];pr=Math.min(devicePixelRatio||1,s.pr);gl.setPixelRatio(pr);gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();const W=Math.floor(w*pr),Hh=Math.floor(h*pr);rt?.dispose();rt=post?new T.WebGLRenderTarget(W,Hh,{type:T.HalfFloatType,samples:s.ms,minFilter:T.LinearFilter,magFilter:T.LinearFilter}):null;for(const [b,k] of [[b1,4],[b2,4],[b3,12],[b4,12]])b.setSize(Math.max(2,W/k|0),Math.max(2,Hh/k|0))}
@@ -64,7 +64,10 @@ export function createView(cv,store){
   let lastP=null,cyaw=0;
   return{gl,scene,cam,fx,cable,sun,get q(){return q},setQ(n){want=n},
     setMode(m,city){cityRef=city;auto=m==='auto';want=m==='low'?4:m==='medium'?2:m==='high'?0:Math.min(5,store.get('q',1))},
-    measure(ms,play){if(!auto||ms>200||!play){fT=fN=0;return}fT+=ms;if(++fN<90)return;const a=fT/fN;fT=fN=0;if(a>18.6){good=0;if(++bad>=2&&q<5){bad=0;want=q+1;store.set('q',q+1);console.info('quality step '+(q+1))}}else bad=0},
+    measure(ms,play){if(!auto||ms>1500||!play){fT=fN=0;bad=0;return}fT+=ms;fN++;
+      // very slow: react within a second and skip steps. Slightly slow: wait until it is sure
+      if(fT>700&&fT/fN>45&&q<5){const n=Math.min(5,q+(fT/fN>90?3:2));fT=fN=bad=0;want=n;store.set('q',n);console.info('quality step '+n);return}
+      if(fN<90)return;const a=fT/fN;fT=fN=0;if(a>18.6){if(++bad>=2&&q<5){bad=0;want=q+1;store.set('q',q+1);console.info('quality step '+(q+1))}}else bad=0},
     warm(){if(want>=0){setQ(want);want=-1}gl.compile(scene,cam)},
     render(dt,P,G,still){if(want>=0){setQ(want);want=-1}gl.info.reset();light(P.pos,G.mode==='menu'?0:Math.atan2(-cam.matrixWorld.elements[8],-cam.matrixWorld.elements[10]));dome.scale.setScalar(1);pm.uniforms.h.value=innerHeight*pr;
       if(!post){gl.setRenderTarget(null);gl.render(scene,cam);return}
