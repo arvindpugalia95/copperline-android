@@ -4,6 +4,7 @@ import * as T from 'three';
 import {toCreasedNormals} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {haze,U,C,SUN,HAZE_GLSL} from './env.js';
 import {V,rng,cl,lerp,smooth} from './util.js';
+import {createWreck,LOT_GLSL} from './wreck.js';
 
 const EXT=460,SIZE=420,WATER_Y=-1.6;
 // ---------------------------------------------------------------- facade texture layers
@@ -102,15 +103,15 @@ function shadeLights(s,uni){s.uniforms.cityMap=uni;const f=s.fragmentShader.repl
   iblIrradiance*=cSky;radiance*=cSky*cSpec;
   #endif`);s.fragmentShader=f.replace('void main() {',SHADE_GLSL+'float cSun=1.,cSky=1.,cBounce=0.,cSpec=1.;\nvoid main() {')}
 
-function facadeMaterial(tex,cityMap,uQ){const m=new T.MeshStandardMaterial({roughness:1,metalness:0});m.name='cityFacade';
+function facadeMaterial(tex,cityMap,uQ,wk,piece){const m=new T.MeshStandardMaterial({roughness:1,metalness:0,side:piece?T.DoubleSide:T.FrontSide});m.name=piece?'cityPiece':'cityFacade';
   const fam=FAM.map(a=>new T.Vector4(...a)),open=OPEN.map((o,i)=>new T.Vector4(o[0]/FAM[i][0],o[1]/FAM[i][1],o[2]/FAM[i][0],o[3]/FAM[i][1]));
-  return haze(m,s=>{Object.assign(s.uniforms,{tA:{value:tex.A},tB:{value:tex.B},uFam:{value:fam},uOpen:{value:open},uQ});
-    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aA,aB,aD;attribute vec2 aUv;varying vec4 vA,vB,vD;varying vec2 vU;varying vec3 vWN;').replace('#include <begin_vertex>','#include <begin_vertex>\nvA=aA;vB=aB;vD=aD;vU=aUv;vWN=normal;');
+  return haze(m,s=>{Object.assign(s.uniforms,{tA:{value:tex.A},tB:{value:tex.B},uFam:{value:fam},uOpen:{value:open},uQ,...wk});
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aA,aB,aD;attribute vec2 aUv;varying vec4 vA,vB,vD;varying vec2 vU;varying vec3 vWN;'+(piece?piece.vert:LOT_GLSL)).replace('#include <begin_vertex>','#include <begin_vertex>\nvA=aA;vB=aB;vD=aD;vU=aUv;vWN=normal;'+(piece?piece.move:'if(uWk>.5&&lotDead(floor(aD.z*255.+.5)+floor(aD.w*255.+.5)*256.))transformed=vec3(0.,-90.,0.);'));
     shadeLights(s,cityMap);
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 uniform sampler2DArray tA,tB;uniform vec4 uFam[16],uOpen[16];uniform float uQ;varying vec4 vA,vB,vD;varying vec2 vU;varying vec3 vWN;
-float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}`)
-    .replace('#include <map_fragment>',`
+float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}${piece?piece.head:''}`)
+    .replace('#include <map_fragment>',`${piece?piece.cut:''}
 int L=int(vD.x*255.+.5);vec4 fam=uFam[L],op=uOpen[L];vec3 wN=normalize(vWN),wT=abs(wN.y)>.9?vec3(1.,0.,0.):normalize(vec3(wN.z,0.,-wN.x)),wB=cross(wN,wT);
 vec3 wV=normalize(vHazeP-cameraPosition);vec3 vt=vec3(dot(wV,wT),dot(wV,wB),max(.02,-dot(wV,wN)));
 vec2 dX=dFdx(vU),dY=dFdy(vU),sz=fam.xy;vec2 cell=floor(vU),f=vU-cell;float fw=max(length(dX*sz),length(dY*sz)),det=1.-smoothstep(.035,.13,fw);
@@ -148,15 +149,16 @@ if(glass>.02){
  emi=(room*(1.-F)+mix(sk,rb,blk*.93)*F)*glass*mix(1.,edge,.5);alb=mix(alb,vec3(.012),glass);
 }
 if(L==${ROOF})alb*=.8+.4*h1(floor(vU*.33)+sd*9.);
+${piece?piece.frag:''}
 diffuseColor.rgb=alb;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(a.a,.06,1.),1.,smoothstep(.1,.5,fw)*.4);')
     .replace('#include <normal_fragment_maps>',`{vec2 n2=(b.rg*2.-1.004)*(1.-reveal)*mix(.55,1.,det);vec3 wn=reveal>.5?rN:normalize(wT*n2.x+wB*n2.y+wN*sqrt(max(.05,1.-dot(n2,n2))));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`)
     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=emi;')})}
 
 // growable vertex store for the facade material
-class Geo{constructor(n=6000){this.n=0;this.i=0;this.alloc(n);this.f=[];this.fine=0;this.st={w:[200,200,200],t:[200,200,200],seed:0,lit:0,L:PLAIN,ao:1}}
+class Geo{constructor(n=6000){this.n=0;this.i=0;this.alloc(n);this.f=[];this.fine=0;this.st={w:[200,200,200],t:[200,200,200],seed:0,lit:0,L:PLAIN,ao:1,id:0}}
   alloc(n){const g=(C2,k,o)=>{const a=new C2(n*k);if(o)a.set(o);return a};this.cap=n;this.p=g(Float32Array,3,this.p);this.nr=g(Int8Array,4,this.nr);this.u=g(Float32Array,2,this.u);this.a=g(Uint8Array,4,this.a);this.b=g(Uint8Array,4,this.b);this.d=g(Uint8Array,4,this.d)}
   v(x,y,z,nx,ny,nz,u,v,ao){const i=this.n++,s=this.st,k=i*4;this.p[i*3]=x;this.p[i*3+1]=y;this.p[i*3+2]=z;this.nr[k]=nx*127;this.nr[k+1]=ny*127;this.nr[k+2]=nz*127;this.u[i*2]=u;this.u[i*2+1]=v;
-    this.a[k]=s.w[0];this.a[k+1]=s.w[1];this.a[k+2]=s.w[2];this.a[k+3]=s.seed;this.b[k]=s.t[0];this.b[k+1]=s.t[1];this.b[k+2]=s.t[2];this.b[k+3]=s.lit*255;this.d[k]=s.L;this.d[k+1]=cl(ao)*255}
+    this.a[k]=s.w[0];this.a[k+1]=s.w[1];this.a[k+2]=s.w[2];this.a[k+3]=s.seed;this.b[k]=s.t[0];this.b[k+1]=s.t[1];this.b[k+2]=s.t[2];this.b[k+3]=s.lit*255;this.d[k]=s.L;this.d[k+1]=cl(ao)*255;this.d[k+2]=s.id&255;this.d[k+3]=s.id>>8}
   room(){if(this.n+4>this.cap)this.alloc(this.cap*2)}
   quad(x0,y0,z0,x1,y1,z1,x2,y2,z2,x3,y3,z3,nx,ny,nz,u0,v0,u1,v1,a0=1,a1=a0){this.room();this.f.push(this.fine);this.v(x0,y0,z0,nx,ny,nz,u0,v0,a0);this.v(x1,y1,z1,nx,ny,nz,u1,v0,a0);this.v(x2,y2,z2,nx,ny,nz,u1,v1,a1);this.v(x3,y3,z3,nx,ny,nz,u0,v1,a1)}
   /** vertical face of a box. side 0 +z, 1 +x, 2 -z, 3 -x */
@@ -184,7 +186,7 @@ const M=(x,y,z,ry=0,rx=0,rz=0,s=1)=>new T.Matrix4().compose(new T.Vector3(x,y,z)
 
 function propMaterial(cityMap,R,leaf){const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0,...(leaf?{map:leaf,alphaTest:.45,side:T.DoubleSide}:{})});m.name=leaf?'cityLeaf':'cityProp';const uR={value:R};m.userData.uR=uR;
   const ex=s=>{s.uniforms.uR=uR;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aM;attribute vec3 iTint;uniform float uR;varying vec4 vM;varying vec3 vWN;')
-    .replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;\n#ifdef USE_INSTANCING\n{float dd=distance(instanceMatrix[3].xyz,cameraPosition);transformed*=1.-smoothstep(uR*.86,uR,dd);vWN=normalize(mat3(instanceMatrix)*normal);vColor=mix(vColor,vColor*iTint,aM.w);}\n#else\nvWN=normal;\n#endif');
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvM=aM;\n#ifdef USE_INSTANCING\n{float dd=distance(instanceMatrix[3].xyz,cameraPosition);transformed*=1.-smoothstep(uR*.86,uR,dd);vWN=normalize(mat3(instanceMatrix)*normal);vColor=mix(vColor,vColor*abs(iTint),aM.w);if(iTint.x<0.){vColor*=.16;vM=vec4(.95,.1,0.,0.);transformed+=.07*sin(position.zxy*vec3(5.,7.,6.)+iTint.y*40.)-vec3(0.,.1*max(0.,position.y-.6),0.);}}\n#else\nvWN=normal;\n#endif');
     shadeLights(s,cityMap);s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vM;varying vec3 vWN;')
     .replace('#include <roughnessmap_fragment>',`float roughnessFactor=vM.x;{vec3 wn=normalize(vWN);vec4 cm=cityS(vHazeP+wn*vec3(.9,0.,.9));cSun=citySun(cm,vHazeP);cSky=citySky(cm,vHazeP)*(.62+.38*smoothstep(-.9,.4,wn.y));cBounce=.22*cSky;${leaf?'cSky*=vM.y;cBounce=.3*cSky;':''}}`)
     .replace('#include <metalnessmap_fragment>',`float metalnessFactor=${leaf?'0.':'vM.y'};`)
@@ -261,6 +263,7 @@ function carGeo(van,far){const P=new Prop(),paint=[.28,.25,0,1],glass=[.07,.1,0,
   const pos={p:[],g:[],d:[]},q=(k,a,b,c,d)=>pos[k].push(...a,...b,...c,...a,...c,...d),mir=p=>[-p[0],p[1],p[2]];
   for(let i=0;i<st.length-1;i++){const A=sec(st[i]),B=sec(st[i+1]),ca=st[i][4]-st[i][3]>.2,cb=st[i+1][4]-st[i+1][3]>.2;for(let k=0;k<NK;k++){const gl=(k===GK&&(ca&&cb))||((ca!==cb)&&(k>=GK));const key=k===0?'d':gl?'g':'p';q(key,A[k],A[k+1],B[k+1],B[k]);q(key,mir(B[k]),mir(B[k+1]),mir(A[k+1]),mir(A[k]))}}
   for(const[s,f]of[[st[0],-1],[st[st.length-1],1]]){const A=sec(s);for(let k=0;k<NK;k++){if(f>0)q('p',A[k],A[k+1],mir(A[k+1]),mir(A[k]));else q('p',mir(A[k]),mir(A[k+1]),A[k+1],A[k])}}
+  for(let i=0;i<st.length-1;i++){const a=st[i],b=st[i+1];q('d',[-a[1]*.86,a[2],a[0]],[a[1]*.86,a[2],a[0]],[b[1]*.86,b[2],b[0]],[-b[1]*.86,b[2],b[0]])} // underside, seen when it tumbles
   for(const k in pos){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos[k],3));g.computeVertexNormals();P.add(toCreasedNormals(g,.62),k==='g'?'#0d1114':k==='d'?'#0c0b0b':'#ffffff',k==='g'?glass:k==='d'?dark:paint)}
   const zf=van?1.55:1.38,zr=van?-1.5:-1.32,wr=van?.36:.33;for(const z of[zf,zr])for(const s of[1,-1]){if(far){P.add(new T.CircleGeometry(wr,6),'#0e0d0d',[.85,0,0,0],M(s*.95,wr,z,s*Math.PI/2));continue}const disc=(r,x,c,m,n)=>P.add(new T.CircleGeometry(r,n),c,m,M(s*x,wr,z,s*Math.PI/2));disc(wr+.08,.937,'#080808',dark,12);P.cyl(wr,wr,.14,12,s*.9,wr,z,'#0e0d0d',[.85,0,0,0],0,Math.PI/2,true);disc(wr,.97,'#0e0d0d',[.85,0,0,0],12);disc(wr*.62,.976,'#5d5853',[.35,.7,0,0],9);disc(wr*.2,.98,'#2b2725',[.5,.5,0,0],5)}
   const zn=van?2.36:2.16,zt=van?-2.33:-2.14,yl=van?.68:.60;for(const s of[1,-1]){P.box(.34,.13,.1,s*(van?.56:.5),yl,zn-.02,'#fff0cf',[.2,0,.5,0]);P.box(.2,.2,.08,s*(van?.7:.62),van?.86:.68,zt,'#b01c10',[.25,0,.55,0]);if(!far)P.box(.12,.12,.2,s*(van?1.02:.98),van?1.2:1.02,van?1.15:.72,'#141312',[.4,0,0,0])}
@@ -287,7 +290,13 @@ function craneGeo(){const P=new Prop(),c='#b06a36',d='#3a302a',m=[.55,.35,0,0],b
   P.box(4.8,3.8,5,0,20.3,.5,'#8a7c6c',m).box(5.1,.2,5.3,0,22.3,.5,c,m).box(4.86,1,2,0,20.9,-1,'#181a1c',[.1,.1,0,0]).box(3.6,1,.1,0,20.9,-2.03,'#ffb060',[.2,0,.8,0]);
   for(const x of[-.55,.55])for(const z of[-.05,1.05])P.box(.2,10.8,.2,x,27.7,z,c,m);for(let i=0;i<5;i++){for(const x of[-.55,.55])bar([x,22.6+i*2,-.05],[x,24.6+i*2,1.05],.1);for(const z of[-.05,1.05])bar([-.55,22.6+i*2,z],[.55,24.6+i*2,z],.1)}
   for(const x of[-.5,.5])for(const y of[28.5,29.9])P.box(.18,.18,34,x,y,-17,c,m);for(let i=0;i<14;i++)for(const x of[-.5,.5])bar([x,i%2?29.9:28.5,-34+i*2.43],[x,i%2?28.5:29.9,-31.57+i*2.43],.1);bar([0,33,.5],[0,30,-24],.09,d);bar([0,33,.5],[0,30,7],.09,d);P.box(1.8,2.6,5,0,28.7,5.4,d,m).box(1.2,.5,2,0,28.3,-30,d,m);for(const x of[-.3,.3])P.box(.05,14,.05,x,21,-30,d,m);P.box(1.6,1.2,1.6,0,13.6,-30,d,m);return P.build()}
+function crateGeo(){const P=new Prop(),m=[.85,0,0,1];P.box(.94,.84,.94,0,.45,0,'#c8b8a4',m);for(const y of[.05,.85])for(const s of[-.47,.47])P.box(1,.1,.06,0,y,s,'#ffffff',m).box(.06,.1,1,s,y,0,'#ffffff',m);for(const a of[-.47,.47])for(const b of[-.47,.47])P.box(.1,.9,.1,a*.96,.45,b*.96,'#ffffff',m);for(let i=0;i<3;i++)P.box(.27,.03,.96,-.31+i*.31,.88,0,'#e4d4c0',m);return P.build()}
 function containerGeo(){const P=new Prop(),m=[.6,.25,0,1];P.box(2.4,2.56,6.06,0,1.3,0,'#e0dcd6',m);for(let i=0;i<14;i++)for(const s of[1,-1])P.add(new T.PlaneGeometry(.2,2.2),'#8f8b86',m,M(s*1.206,1.3,-2.7+i*.415,s*Math.PI/2));for(const s of[1,-1])for(const x of[-.75,-.25,.25,.75])P.box(.05,2.3,.05,x,1.3,s*3.04,'#a8a49e',m);return P.build()}
 /** Leaf cards on a few boughs; normals point away from the crown centre so the crown is lit as one volume. */
 function treeGeo(R,n=46){const P=new Prop(),bark='#4a372b',b=[.95,0,0,0];const trunk=[];
   const lim=(x0,y0,z0,x1,y1,z1,r0,r1,k)=>{const d=new T.Vector3(x1-x0,y1-y0,z1-z0),l=d.length(),g=new T.CylinderGeometry(r1,r0,l,k,1,true);g.applyMatrix4(new T.Matrix4().compose(new T.Vector3((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.normalize()),new T.Vector3(1,1,1)));trunk.push(g)};
+  lim(0,-.1,0,.05,2.7,.04,.2,.13,7);for(let i=0;i<5;i++){const a=i*1.257+R()*.6,q=1.1+R()*.5;lim(.05,2.1+i*.14,.04,Math.cos(a)*q,3.7+R()*.9,Math.sin(a)*q,.085,.03,4)}
+  const pos=[],nr=[],uv=[],ao=[],c=new T.Vector3(0,4.3,0),e=new T.Euler(),mt=new T.Matrix4(),v=new T.Vector3(),blobs=[];for(let i=0;i<7;i++){const a=i*.9+R(),r=i<1?0:1.05+R()*.35;blobs.push([Math.cos(a)*r,3.65+R()*1.5+(i<1?1.1:0),Math.sin(a)*r,.85+R()*.4])}
+  for(let i=0;i<n;i++){const bl=blobs[i%7],z=R()*2-1,a=R()*6.283,q=Math.sqrt(1-z*z),rr=bl[3]*(.55+.45*R()),px=bl[0]+Math.cos(a)*q*rr,py=bl[1]+z*rr*.8,pz=bl[2]+Math.sin(a)*q*rr,s=.62+R()*.34;e.set(R()*3,R()*6,R()*3);mt.makeRotationFromEuler(e);const k=[[-s,-s],[s,-s],[s,s],[-s,s]].map(o=>new T.Vector3(o[0],o[1],0).applyMatrix4(mt).add(v.set(px,py,pz)).clone());
+    const occ=cl(.42+.3*(py-3)/2.2+.28*Math.hypot(px,pz)/1.7,.35,1);for(const j of[0,1,2,0,2,3]){const w=k[j];pos.push(w.x,w.y,w.z);v.copy(w).sub(c).normalize();v.y+=.25;v.normalize();nr.push(v.x,v.y,v.z);uv.push(j===0||j===3?0:1,j<2?0:1);ao.push(occ)}}
+  let tp=[],tn=[];for(const g of trunk){const h=g.toNonIndexed();tp.push(...h.attributes.position.array);tn.push(...h.attributes.normal.array)}
