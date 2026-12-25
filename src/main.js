@@ -51,7 +51,7 @@ function droneStrike(dt){const I=input.now,s=G.strike;const d=drone.pos.distance
 // ---------- missions
 const hud=createHud(store,{start,resume,menu,restart(){start(G.mode)},setting,pause,ui:k=>{A.initAudio();A.sfx(k==='ok'?'uiOk':k==='punch'?'uiPunch':'ui',1)}});
 function nextArena(){let best=null,bd=1e9;for(const a of city.arenas){if(a===G.arena||G.seen.has(a))continue;const d=Math.abs(Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-190);if(d<bd){bd=d;best=a}}if(!best){G.seen.clear();best=city.arenas[Math.random()*city.arenas.length|0]}G.arena=best;G.seen.add(best);G.stage='go'}
-function start(mode){A.initAudio();foes.clear();drone.stop();Object.assign(G,{mode,state:'play',time:0,combo:0,comboT:0,comboBest:0,score:0,swings:0,tricks:0,chainBest:0,topSpeed:0,wave:0,arena:null,seen:new Set(),stage:'',crit:0,lost:0,slam:false,buf:null,strike:null,over:0,slow:0,ts:1,tut:0,tutT:0,left:180});P.hp=100;P.dead=false;P.frozen=false;P.chain=0;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=cy.yaw=s.yaw;cy.pitch=-.12;cy.snap=true;
+function start(mode){console.info('start '+mode);A.initAudio();foes.clear();drone.stop();Object.assign(G,{mode,state:'play',time:0,combo:0,comboT:0,comboBest:0,score:0,swings:0,tricks:0,chainBest:0,topSpeed:0,wave:0,arena:null,seen:new Set(),stage:'',crit:0,lost:0,slam:false,buf:null,strike:null,over:0,slow:0,ts:1,tut:0,tutT:0,left:180});P.hp=100;P.dead=false;P.frozen=false;P.chain=0;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=cy.yaw=s.yaw;cy.pitch=-.12;cy.snap=true;
   if(mode==='fight'){G.wave=1;nextArena()}if(mode==='chase'){drone.start(P);hud.toast('Catch the drone','Get close, then attack')}A.music(mode);hud.screen('play',{mode});input.releaseAll()}
 function resume(){if(G.state!=='pause')return;G.state='play';hud.screen('play',{mode:G.mode});A.music(G.mode);A.initAudio();input.releaseAll()}
 function menu(){freeBest();A.quiet();G.state='menu';G.mode='menu';foes.clear();drone.stop();P.dead=false;P.hp=100;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=s.yaw;cy.yaw=s.yaw+2.5;hud.screen('menu');A.music('menu')}
@@ -123,6 +123,10 @@ function tick(dt,draw=true){const I=input.poll(dt);input.now=I;
 const IDLE={lx:0,ly:0,mx:0,my:0};
 
 // ---------- start
+// Android drops the click after a slow press (it takes it for a long press), so buttons act when the finger lifts
+{let dn=null,at=-1e9;addEventListener('pointerdown',e=>{dn=e.pointerType==='touch'&&e.target.closest?e.target.closest('button'):null},true);
+  addEventListener('pointerup',e=>{const b=dn;dn=null;if(!b||e.pointerType!=='touch')return;const u=document.elementFromPoint(e.clientX,e.clientY);if(!u||u.closest('button')!==b)return;at=performance.now();b.click()},true);
+  addEventListener('click',e=>{if(e.isTrusted&&performance.now()-at<900){e.stopImmediatePropagation();e.preventDefault()}},true)}
 let backT=0;window.onAppBack=()=>{const p=document.body.dataset.page;if(G.state==='menu'&&(p==='menu'||!p))return 1;input.back();return 0};
 addEventListener('blur',()=>{input.releaseAll();pause()});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();A.sleepAudio(document.hidden)});
 A.setVolume(store.get('volume',.8));A.musicOn(store.get('music',true));view.setMode(store.get('gfx','auto'),city);hud.screen('loading');
