@@ -3,7 +3,9 @@ import * as T from 'three';
 export const SUN=new T.Vector3(-.62,.235,-.75).normalize();           // direction TOWARDS the sun, low in the north-west
 export const C={sun:new T.Color('#ffb46e'),sky:new T.Color('#8fa3c4'),ground:new T.Color('#6b4a3e'),
   hazeFar:new T.Color('#e0966a'),hazeSun:new T.Color('#ffcf8a'),hazeAway:new T.Color('#8d83a3'),copper:new T.Color('#c8743a'),line:new T.Color('#ff9a4a')};
-export const U={time:{value:0},sunDir:{value:SUN},hazeFar:{value:C.hazeFar},hazeSun:{value:C.hazeSun},hazeAway:{value:C.hazeAway},hazeD:{value:.00165}};
+export const U={time:{value:0},sunDir:{value:SUN},hazeFar:{value:C.hazeFar},hazeSun:{value:C.hazeSun},hazeAway:{value:C.hazeAway},hazeD:{value:.00165},depthT:{value:null},depthOn:{value:0},res:{value:new T.Vector2(1,1)},nf:{value:new T.Vector2(.12,2600)}};
+/** soft edges of dust and fire against walls: uses the depth of the last frame when the picture step provides it */
+export const SOFT_GLSL='uniform sampler2D depthT;uniform float depthOn;uniform vec2 res,nf;float softEdge(float w){if(depthOn<.5)return 1.;float z=texture2D(depthT,gl_FragCoord.xy/res).r;if(z>=1.)return 1.;float L=nf.x*nf.y/(nf.y-z*(nf.y-nf.x));return clamp((L-1./gl_FragCoord.w)/w,0.,1.);}\n';
 export const HAZE_GLSL=`
 uniform vec3 sunDir,hazeFar,hazeSun,hazeAway;uniform float hazeD;
 vec3 applyHaze(vec3 col,vec3 wp,vec3 cam){vec3 d=wp-cam;float L=length(d);d/=max(L,.001);
