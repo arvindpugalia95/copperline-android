@@ -75,7 +75,8 @@ function mission(dt){if(G.over>0){G.over-=dt;if(G.over<=0)return results(G.stage
   if(P.mode==='swing'||P.mode==='air')G.score+=dt*Math.max(0,P.speed-14)*(G.mode==='free'?.6:.12)}
 
 // ---------- camera
-function camera(dt,I){const lk=Math.abs(I.lx)+Math.abs(I.ly)>.0006;cy.idle=lk?0:cy.idle+dt;cy.yaw-=I.lx;cy.pitch=cl(cy.pitch+I.ly,-1.15,1.1);const v=P.vel,hs=Math.hypot(v.x,v.z),fight=G.mode==='fight'&&G.stage==='fight'&&P.mode==='ground';
+function camera(dt,I){const lk=I.lookActive||Math.abs(I.lx)+Math.abs(I.ly)>.0006;cy.idle=lk?I.source==='pad'?-1:0:cy.idle+dt;   // after the right stick the view stays put a second longer
+  cy.yaw-=I.lx;cy.pitch=cl(cy.pitch+I.ly,-1.15,1.1);const v=P.vel,hs=Math.hypot(v.x,v.z),fight=G.mode==='fight'&&G.stage==='fight'&&P.mode==='ground';
   if(I.resetP){cy.idle=9;cy.turn=.35}cy.turn=(cy.turn||0)-dt;
   if(P.mode!=='wall'&&!fight&&hs>4&&(cy.idle>.45||cy.turn>0))cy.yaw+=angd(cy.yaw,Math.atan2(v.x,v.z))*(1-Math.exp(-dt*(cy.turn>0?12:lerp(.6,P.flow&&P.mode!=='ground'?3.4:2,cl(hs/30)))*smooth(.45,1.1,cy.idle)));
   else if(P.mode==='wall'&&cy.idle>.8)cy.yaw+=angd(cy.yaw,Math.atan2(-P.wallN.x,-P.wallN.z))*(1-Math.exp(-dt*1.4));

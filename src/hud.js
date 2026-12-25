@@ -19,9 +19,9 @@
 //   hud.toast(text,small)   big line and optional small line under it
 //   hud.hint(padText,touchText)   '{RT}' '{A}' '{L}' (left stick)... become glyphs, and keys on a keyboard; in touchText '{Swing}' is a button name. hint() hides it
 //   hud.flash('hurt'|'perfect')
-// Settings (saved in store, then actions.setting(key,value)): camSpeed .4..2 (1), invertY false, volume 0..1 (.8), music true, gfx 'auto'|'low'|'medium'|'high', flow true, aim 0|1|2 (2), fly 'easy'|'heavy' ('easy')
+// Settings (saved in store, then actions.setting(key,value)): camSpeed .4..2 (1), padSpeed .4..2.5 (1), padDead .04...3 (.1), invertY false, volume 0..1 (.8), music true, gfx 'auto'|'low'|'medium'|'high', flow true, aim 0|1|2 (2), fly 'easy'|'heavy' ('easy')
 import {ICONS} from './input.js';
-export const DEFAULTS={camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true,aim:2,fly:'easy'};
+export const DEFAULTS={padSpeed:1,padDead:.1,camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true,aim:2,fly:'easy'};
 
 export function createStore(prefix='copperline.'){
   const mem=new Map();
@@ -90,7 +90,9 @@ export function createHud(store,actions={}){
     const paint=()=>bs.forEach((b,i)=>b.classList.toggle('on',opts[i][0]===set(k)));const at=()=>opts.findIndex(o=>o[0]===set(k));
     r._adj=d=>change(k,opts[cl(at()+d,0,opts.length-1)][0]);r._ok=()=>{change(k,opts[(at()+1)%opts.length][0]);act('ui')};rows.push(paint);paint()}
   const onoff=[[false,'Off'],[true,'On']];
-  slider('camSpeed','Camera speed',.4,2,.1,v=>v.toFixed(1)+'x');
+  slider('camSpeed','Touch camera speed',.4,2,.1,v=>v.toFixed(1)+'x');
+  slider('padSpeed','Right stick speed',.4,2.5,.1,v=>v.toFixed(1)+'x');
+  slider('padDead','Right stick dead zone',.04,.3,.02,v=>Math.round(v*100)+'%');
   choice('invertY','Invert up and down',onoff);
   slider('volume','Volume',0,1,.05,v=>Math.round(v*100)+'%');
   choice('music','Music',onoff);
