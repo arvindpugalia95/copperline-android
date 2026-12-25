@@ -18,6 +18,7 @@ import android.webkit.WebViewClient;
 /** Full-screen host for the game page that ships inside the app. No internet permission: it runs offline. */
 public class MainActivity extends Activity {
   private WebView web;
+  private Pad pad;
 
   @Override protected void onCreate(Bundle state) {
     super.onCreate(state);
@@ -27,7 +28,9 @@ public class MainActivity extends Activity {
       p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
       getWindow().setAttributes(p);
     }
+    pad = new Pad(this);
     web = new WebView(this);
+    web.addJavascriptInterface(pad, "CopperPad"); // only the page inside the app is ever loaded
     web.setBackgroundColor(0xFF17120F);
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
     web.setVerticalScrollBarEnabled(false);
@@ -73,16 +76,13 @@ public class MainActivity extends Activity {
     }
   }
 
-  @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
-  @Override protected void onPause() { web.onPause(); super.onPause(); }
+  @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); else pad.release(); }
+  @Override protected void onPause() { pad.release(); web.onPause(); super.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
-  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+  @Override protected void onDestroy() { pad.close(); web.destroy(); super.onDestroy(); }
 
-  // some phones turn the pad's B button into Back: the game already reads B itself
-  @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
-    if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK && (e.getSource() & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) return true;
-    return super.dispatchKeyEvent(e);
-  }
+  @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) { return pad.key(e) || super.dispatchKeyEvent(e); }
+  @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) { return pad.motion(e) || super.dispatchGenericMotionEvent(e); }
 
   @Override public void onBackPressed() {
     web.evaluateJavascript("window.onAppBack?window.onAppBack():1", r -> { if ("1".equals(r)) finish(); });

@@ -48,8 +48,29 @@ hold 804 876 9000; shot t2-hover
 hold 926 422 9000; shot t3-beams
 hold 915 820 12000; shot t4-boost
 keep; log "start titan" || { echo 'Ashgar never started'; exit 1; }
+# An Xbox controller made of software (Bluetooth layout: right stick on Z and RZ, triggers on gas and brake)
+cat > /tmp/xbox.py <<'P'
+import json,subprocess,sys,time
+ax=lambda c,lo,hi:{"code":c,"info":{"value":0,"minimum":lo,"maximum":hi,"fuzz":0,"flat":0,"resolution":0}}
+keys=[304,305,307,308,310,311,314,315,316,317,318]
+sticks=[0,1,2,5]
+p=subprocess.Popen(['adb','shell','uinput','-'],stdin=subprocess.PIPE,text=True)
+def send(o): p.stdin.write(json.dumps(o)+'\n');p.stdin.flush()
+send({"id":1,"command":"register","name":"Xbox Wireless Controller","vid":0x045e,"pid":0x0b13,"bus":"bluetooth","configuration":[{"type":100,"data":[1,3]},{"type":101,"data":keys},{"type":103,"data":sticks+[9,10,16,17]}],"abs_info":[ax(c,-32768,32767) for c in sticks]+[ax(9,0,1023),ax(10,0,1023),ax(16,-1,1),ax(17,-1,1)]})
+time.sleep(6)
+def ev(*q): send({"id":1,"command":"inject","events":[x for t in q for x in t]+[0,0,0]})
+def shot(n): open('shots/'+n+'.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=60).stdout)
+ev((3,1,-9000));time.sleep(2);ev((3,1,0));time.sleep(2);shot('t5-pad')
+ev((3,2,24000));time.sleep(6);ev((3,2,0));time.sleep(2);shot('t6-pad-turned')
+ev((3,5,-20000));time.sleep(3);ev((3,5,0));time.sleep(1);ev((3,10,1023));time.sleep(4);shot('t7-pad-beams');ev((3,10,0))
+ev((1,304,1));time.sleep(3);ev((1,304,0));time.sleep(1);ev((1,315,1));time.sleep(1);ev((1,315,0));time.sleep(4);shot('t8-pad-start')
+p.stdin.close();time.sleep(2);p.kill()
+P
+timeout 150 python3 /tmp/xbox.py 2>> shots/steps.txt; keep
+log "pad look native" && note "right stick reached the game" || note "RIGHT STICK DID NOT REACH THE GAME"
 adb shell pidof $A > shots/pid.txt
 cat shots/log.txt shots/pid.txt
 test -s shots/pid.txt || exit 1
+grep -q "pad look native" shots/log.txt || { echo 'the controller did not work'; exit 1; }
 grep -q "start free" shots/log.txt || { echo 'play never started'; exit 1; }
 python3 /tmp/drawn.py shots/[0-9]-*.png

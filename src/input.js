@@ -56,7 +56,8 @@ const THROW=['reel','Throw','throw'];
 // Touch look: radians per pixel depend on how fast the finger goes (px per ms, from the event clock, so the frame rate does not matter):
 // a slow finger gets about half the normal angle, a flick up to 1.7 times as much. SMOOTH is the time constant of the light smoothing; no angle is ever lost.
 const gain=v=>.55+1.2*v*v/(v*v+.81),SMOOTH=.02,TAP=.24,TAP2=.32;
-const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.05,PITCH=2.1,STICK=52;
+// Right stick: YAW and PITCH in radians a second at full tilt. Small tilts are fine (CURVE), holding the edge speeds the turn up by EDGE, EASE takes the jerk out of start and stop.
+const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.3,PITCH=2.4,STICK=52,EDGE=.7,EASE=.030,STOP=.010,CURVE=l=>.42*l+.58*l*l;
 
 export function createInput(canvas,store){
   const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,lookActive:false,lookMag:0,boostLock:false,resetP:false,pauseP:false,source:'key'};
@@ -133,19 +134,29 @@ export function createInput(canvas,store){
     P.lts=l;P.rts=r;P.lt=l>(P.lt?.2:.35);P.rt=r>(P.rt?.2:.35)}
   function dead(x,y,z,o){const l=Math.hypot(x,y);if(l<z){o.x=o.y=0;return 0}const k=cl((l-z)/(.94-z));o.x=x/l*k;o.y=y/l*k;return k}
   const v={x:0,y:0};
-  function pickPad(){let list;try{list=navigator.getGamepads?navigator.getGamepads():[]}catch(_){return null}
+  // In the Android app the controller is read by the app itself (Pad.java) and arrives here in the standard layout.
+  const nat=window.CopperPad&&window.CopperPad.read?window.CopperPad:null,NG={index:0,connected:true,mapping:'standard',native:true,axes:[0,0,0,0],buttons:new Array(17).fill(0)};let natOn=false,natT=0;
+  function native(dt){if(!nat)return false;natT-=dt;if(!natOn&&natT>0)return false;natT=.25;let s='';try{s=nat.read()}catch(_){}natOn=!!s;if(!s)return false;const q=s.split(','),b=+q[6]||0;for(let i=0;i<4;i++)NG.axes[i]=(+q[i]||0)/1e4;for(let i=0;i<17;i++)NG.buttons[i]=b>>i&1;NG.buttons[6]=Math.max(NG.buttons[6],q[4]/1e4);NG.buttons[7]=Math.max(NG.buttons[7],q[5]/1e4);return true}
+  // a worn stick does not rest at zero: a small offset that stays quite still for a second is taken as its middle
+  const still={x:0,y:0,t:0,ox:0,oy:0};
+  function rest(x,y,dt){if(Math.abs(x-still.x)+Math.abs(y-still.y)>.006||Math.hypot(x,y)>.13){still.x=x;still.y=y;still.t=0}else if((still.t+=dt)>1){const k=1-Math.exp(-dt*4);still.ox+=(x-still.ox)*k;still.oy+=(y-still.oy)*k}}
+  let looked=0;
+  function pickPad(dt){if(native(dt))return NG;if(nat&&P.ref===NG)return null;let list;try{list=navigator.getGamepads?navigator.getGamepads():[]}catch(_){return null}
     let first=null,act=null;for(let i=0;i<list.length;i++){const g=list[i];if(!g||g.connected===false||g.axes.length<2||g.buttons.length<8)continue;first=first||g;if(g.index===P.idx)first=g;
       if(!act){const m=maps(g);for(const k of ['A','B','X','Y','ST','LB','RB'])if(bv(g,m[k])>.5){act=g;break}}}
     return act&&first&&first.index!==P.idx?act:first||act}
-  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;nv.dir='';nv.ok=nv.back=false;P.mag=0}
-  function readPad(dt,menu){const g=pickPad();
+  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;P.wx=P.wy=0;still.x=still.y=still.t=still.ox=still.oy=0;nv.dir='';nv.ok=nv.back=false;P.mag=0}
+  function readPad(dt,menu){const g=pickPad(dt);
     if(!g){if(P.idx>=0){P.idx=-1;P.ref=null;padClear();if(source==='pad'){if(!menu)forcePause=true;setSource(matchMedia('(pointer:coarse)').matches?'touch':'key')}}return}
     if(g.index!==P.idx){padClear();P.idx=g.index;P.layout='';P.neg4=false;P.neg25=P.neg45=0}
     P.ref=g;const m=maps(g);trig(g,m);const rx=P.layout==='25'?3:2,ry=P.layout==='25'?4:3;
     pad.swing=P.rt;pad.zip=P.lt;pad.jump=bv(g,m.A)>.5;pad.dodge=bv(g,m.B)>.5;pad.attack=bv(g,m.X)>.5;pad.heavy=bv(g,m.Y)>.5;pad.trick=bv(g,m.LB)>.5;pad.reel=bv(g,m.RB)>.5;pad.sprintT=bv(g,m.L3)>.5;pad.reset=bv(g,m.R3)>.5;pad.pause=bv(g,m.ST)>.5;
     let ml=dead(ax(g,0),ax(g,1),.16,v);P.mx=v.x;P.my=-v.y;
-    const ll=dead(ax(g,rx),ax(g,ry),.13,v);
-    const c=ll>0?Math.pow(ll,1.75)/ll:0;const p0=P.push;P.push=ll>.93?Math.min(1,P.push+dt/.5):Math.max(0,P.push-dt/.12);const pm=(p0+P.push)/2,acc=1+.8*pm*pm;P.mag=ll;P.lx=v.x*c*acc*YAW;P.ly=-v.y*c*PITCH*(1+.25*pm);
+    const Rx=ax(g,rx),Ry=ax(g,ry);rest(Rx,Ry,dt);const ll=dead(Rx-still.ox,Ry-still.oy,cl(get('padDead',.1),.04,.35),v);
+    {const a=Math.abs(v.x),b=Math.abs(v.y),m=.09*Math.max(a,b);if(a<b)v.x=Math.sign(v.x)*Math.max(0,a-m)/.91;else v.y=Math.sign(v.y)*Math.max(0,b-m)/.91}   // a sideways turn stays level although no thumb is quite straight
+   
+    const c=ll>0?CURVE(ll)/ll:0;const p0=P.push;P.push=ll>.93?Math.min(1,P.push+dt/.45):Math.max(0,P.push-dt/.10);const pm=(p0+P.push)/2,acc=1+EDGE*pm*pm;P.mag=ll;{const tx=v.x*c*acc*YAW,ty=-v.y*c*PITCH*(1+.25*pm),_1=P.wx=P.wx||0,_2=P.wy=P.wy||0,E=Math.hypot(tx,ty)<Math.hypot(_1,_2)?STOP:EASE,e=Math.exp(-dt/E),a=dt>0?E*(1-e)/dt:1;P.lx=tx+(P.wx-tx)*a;P.ly=ty+(P.wy-ty)*a;P.wx=tx+(P.wx-tx)*e;P.wy=ty+(P.wy-ty)*e;if(!ll&&Math.abs(P.wx)+Math.abs(P.wy)<.004)P.wx=P.wy=0}
+    if(!menu&&looked>=0&&(looked+=Math.abs(P.lx)*dt)>1){looked=-1;console.info('pad look'+(g===NG?' native':''))}
     let du=bv(g,m.U)>.5,dd=bv(g,m.D)>.5,dl=bv(g,m.L)>.5,dr=bv(g,m.R)>.5;
     if(g.mapping!=='standard'){if(g.axes.length>=8){dl=dl||ax(g,6)<-.5;dr=dr||ax(g,6)>.5;du=du||ax(g,7)<-.5;dd=dd||ax(g,7)>.5}}
     let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const a of ACTS)if(pad[a]){used=true;break}
@@ -181,10 +192,10 @@ export function createInput(canvas,store){
     if(stick){const l=dead((stick.x-stick.sx)/STICK,(stick.y-stick.sy)/STICK,.14,v);if(l){mx+=v.x;my-=v.y}}
     if(source==='pad'){mx+=P.mx;my+=P.my}
     const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}out.mx=mx;out.my=my;
-    const sp=get('camSpeed',1),inv=get('invertY',false)?-1:1;
+    const sp=get('camSpeed',1),ps=get('padSpeed',1),inv=get('invertY',false)?-1:1;
     const e=1-Math.exp(-dt/SMOOTH),tx=penX*e,ty=penY*e;penX-=tx;penY-=ty;if(Math.abs(penX)+Math.abs(penY)<1e-5)penX=penY=0;lookX+=tx;lookY+=ty;
     const mag=Math.max(dt?cl(Math.hypot(lookX,lookY)/dt/5):0,source==='pad'?P.mag:0);lookT=mag>.012?.1:Math.max(0,lookT-dt);out.lookMag=mag;out.lookActive=lookT>0;
-    out.lx=lookX*sp+(source==='pad'?P.lx*dt*sp:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*sp:0))*inv;lookX=lookY=0;
+    out.lx=lookX*sp+(source==='pad'?P.lx*dt*ps:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*ps:0))*inv;lookX=lookY=0;
     for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
       const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
       switch(a){case 'swing':out.swing=boost(on);out.boostLock=latch;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zip=on;out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
@@ -194,7 +205,7 @@ export function createInput(canvas,store){
     return out}
 
   let buzzT=0;
-  function rumble(s,w=0,ms=60){s=cl(s);w=cl(w);if(source==='pad'){const g=P.ref,a=g&&(g.vibrationActuator||g.hapticActuators&&g.hapticActuators[0]);if(!a)return;
+  function rumble(s,w=0,ms=60){s=cl(s);w=cl(w);if(source==='pad'){if(nat&&P.ref===NG){try{nat.rumble(s,w,Math.round(ms))}catch(_){}return}const g=P.ref,a=g&&(g.vibrationActuator||g.hapticActuators&&g.hapticActuators[0]);if(!a)return;
       try{const p=a.playEffect?a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:s,weakMagnitude:w}):a.pulse&&a.pulse(Math.max(s,w),ms);p&&p.catch&&p.catch(()=>{})}catch(_){}}
     else if(source==='touch'&&navigator.vibrate){const p=Math.max(s,w*.6),t=now();if(p<.15||t<buzzT)return;const d=Math.round(cl(ms*p*.5,8,70));buzzT=t+d+35;try{navigator.vibrate(d)}catch(_){}}}
   applyCtx('air');setSource(matchMedia('(pointer:coarse)').matches?'touch':'key');
