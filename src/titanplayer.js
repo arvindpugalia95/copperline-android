@@ -16,21 +16,22 @@ export function createTitanPlayer(city,W){ // W: world hooks {smash,shock,punch,
   function act(id,dur,hitT){S.act={id,t:0,dur,hitT,done:false}}
   function update(dt,I,cam){if(!(dt>0))return;S.time+=dt;S.takeT+=dt;S.landT+=dt;S.hurtT+=dt;S.plowT=(S.plowT||0)-dt;S.push=Math.max(0,(S.push||0)-dt*.25);lock-=dt;smashCd-=dt;S.through=Math.max(0,S.through-dt);if(!S.through)S.inside=null;const p=S.pos,v=S.vel;
     const cy=cam.yaw,cp=cam.pitch;S.aim.copy(cam.aim);const heavy=cam.heavy?1:0,fly=cam.fly||cam.aim;const pad=I.source==='pad',ml=Math.min(1,Math.hypot(I.mx,I.my)),guard=!S.dead&&lock<=.2&&I.dive&&(pad||S.mode==='ground')&&!S.act&&!S.held&&!I.zip&&!I.swing;S.guard=damp(S.guard||0,guard?1:0,guard?22:12,dt);if(S.guard<.02)S.guard=0;full=ml>.93?full+dt:Math.max(0,full-dt*4);const rush=pad?smooth(.25,1.1,full):0,wx=Math.sin(cy)*I.my-Math.cos(cy)*I.mx,wz=Math.cos(cy)*I.my+Math.sin(cy)*I.mx;S.moveX=wx;S.moveZ=wz;
-    city.near(p.x,p.z,4,B);const can=!S.dead&&lock<=0,fl=floor(p.x,p.z,p.y-TH+.6);S.floorY=fl;
+    city.near(p.x,p.z,4,B);S.flung=Math.max(0,(S.flung||0)-dt);S.chill=Math.max(0,(S.chill||0)-dt*.45);const slow=1-.55*Math.min(1,S.chill||0);const can=!S.dead&&lock<=0&&!S.flung,fl=floor(p.x,p.z,p.y-TH+.6);S.floorY=fl;
     // ---- movement
     if(S.mode==='ground'){
-      const top=can&&!S.beam?(I.swing?15:lerp(7.5,15,rush))*ml*(1-.6*S.guard):can?3*ml:0,k=S.act&&!S.act.move?0:1,tx=ml>0?wx/ml*top*k:0,tz=ml>0?wz/ml*top*k:0;
+      const top=slow*(can&&!S.beam?(I.swing?15:lerp(7.5,15,rush))*ml*(1-.6*S.guard):can?3*ml:0),k=S.act&&!S.act.move?0:1,tx=ml>0?wx/ml*top*k:0,tz=ml>0?wz/ml*top*k:0;
       if(!S.lunge){v.x=damp(v.x,tx,9,dt);v.z=damp(v.z,tz,9,dt)}v.y=0;p.x+=v.x*dt;p.z+=v.z*dt;collide();const g=floor(p.x,p.z,p.y-TH+.6);if(g>=p.y-TH-.4)p.y=damp(p.y,g+TH,20,dt);else S.mode='hover';
       if(I.jumpP&&can){armed=true;hold=0}if(armed){hold+=dt;S.charge=cl(hold/.45);if(!I.jump||hold>.75){const f=S.charge;armed=false;S.charge=0;S.mode='hover';S.takeT=0;v.y=lerp(15,58,f*f);p.y+=.15;S.boostLock=.35+f*.5;W.takeoff(p,f)}}
       if(fl<=.01&&!water(p.x,p.z))S.safe.copy(p)}
     else if(S.mode==='slam'){v.y=damp(v.y,-96,7,dt);{const e=W.lockPos();if(e){const T0=Math.max(.08,(p.y-S.floorY-TH)/90);v.x=damp(v.x,cl((e.x-p.x)/T0,-60,60),12,dt);v.z=damp(v.z,cl((e.z-p.z)/T0,-60,60),12,dt)}else{v.x=damp(v.x,S.aim.x*16,3,dt);v.z=damp(v.z,S.aim.z*16,3,dt)}}move(dt)}
     else{ // in the air
       S.boostLock=Math.max(0,(S.boostLock||0)-dt);const boost=can&&I.swing;S.boostT=boost?S.boostT+dt:0;
-      if(boost){S.mode='boost';a.copy(fly);const top=lerp(48,100,smooth(.4,heavy?3.6:2.6,S.boostT))*(S.carry?.7:1)*(1-cl(v.y/Math.max(20,v.length()),-1,1)*(heavy?.22:.12));a.addScaledVector(b.set(-Math.cos(cy),0,Math.sin(cy)),I.mx*.55);if(I.jump)a.y+=.5;if(pad?I.sink:I.dive)a.y-=.5;a.normalize();const s=v.length();
+      if(boost){S.mode='boost';a.copy(fly);const top=lerp(48,100,smooth(.4,heavy?3.6:2.6,S.boostT))*(S.carry?.7:1)*slow*(1-cl(v.y/Math.max(20,v.length()),-1,1)*(heavy?.22:.12));a.addScaledVector(b.set(-Math.cos(cy),0,Math.sin(cy)),I.mx*.55);if(I.jump)a.y+=.5;if(pad?I.sink:I.dive)a.y-=.5;a.normalize();const s=v.length();
         if(s>6){d.copy(v).divideScalar(s);const an=Math.acos(cl(d.dot(a),-1,1)),r=lerp(heavy?3.6:5.2,heavy?1.45:2.2,cl(s/90))*dt;if(an>1e-4){d.lerp(a,Math.min(1,r/an)).normalize()}}else d.copy(a);const ns=s<top?Math.min(top,s+(s<48?(heavy?85:150):heavy?20:34)*dt):damp(s,top,1.2,dt);v.copy(d).multiplyScalar(ns);if(ns>82&&!S.sonic){S.sonic=true;W.sonic(p,d)}if(ns<60)S.sonic=false}
-      else{S.mode='hover';S.sonic=false;const sp=lerp(22,46,rush)*(1-.6*S.guard),cp_=Math.asin(cl(fly.y,-1,1)),pt=pad?Math.sign(cp_)*Math.max(0,Math.abs(cp_)-.2)*1.25:0,vy=(I.jump&&can?17:0)-((pad?I.sink:I.dive)&&can?20:0)+Math.sin(cl(pt,-1.4,1.4))*I.my*sp;   // on a controller he flies where he looks
+      else if(S.flung&&!S.dead){S.mode='hover';S.sonic=false;const q=Math.exp(-.55*dt);v.x*=q;v.z*=q;v.y=v.y*q-15*dt;if(S.speed>16)W.flying(dt)}
+      else{S.mode='hover';S.sonic=false;const sp=slow*lerp(22,46,rush)*(1-.6*S.guard),cp_=Math.asin(cl(fly.y,-1,1)),pt=pad?Math.sign(cp_)*Math.max(0,Math.abs(cp_)-.2)*1.25:0,vy=(I.jump&&can?17:0)-((pad?I.sink:I.dive)&&can?20:0)+Math.sin(cl(pt,-1.4,1.4))*I.my*sp;   // on a controller he flies where he looks
       const k=(v.length()>40?2.6:4.6)*(heavy?.62:1);v.x=damp(v.x,can?wx*sp:0,k,dt);v.z=damp(v.z,can?wz*sp:0,k,dt);v.y=damp(v.y,can?vy:-30,S.boostLock>0?1.6:k,dt)}
-      move(dt);if(S.dead)v.y-=20*dt}
+      if(S.pull&&!S.dead)v.addScaledVector(S.pull,dt);move(dt);if(S.dead)v.y-=20*dt}
     // the city limits: a soft wall far out over the water, and a ceiling
     const lim=city.size+170;for(const k of['x','z'])if(Math.abs(p[k])>lim){const s=Math.sign(p[k]);p[k]=s*lim;if(v[k]*s>0)v[k]*=-.3}if(p.y>430){p.y=430;v.y=Math.min(0,v.y)}
     S.speed=v.length();const hs=Math.hypot(v.x,v.z);
@@ -58,5 +59,7 @@ export function createTitanPlayer(city,W){ // W: world hooks {smash,shock,punch,
     if(!S.act&&buf&&can){const k=buf.k;buf=null;if(k==='g'||k==='p'&&S.held){if(S.held)act('throw',.5,.2);else act('lift',.55,.24)}else if(k==='h'){if(S.mode==='ground')act('clap',.85,.36);else if(S.pos.y-TH-S.floorY>3){S.mode='slam';S.vel.y=Math.min(S.vel.y,-30);if(S.held){W.throw(S.held);S.held=null;S.carry=false}W.slam()}else act('clap',.85,.36)}
       else{side=-side;S.combo=S.combo%4+1;act(S.combo===4?'upper':side>0?'punchR':'punchL',S.combo===4?.55:.4,S.combo===4?.22:.15);const e=W.target();if(e){d.copy(e.pos).sub(S.pos);const L=d.length();if(L>2.6){d.divideScalar(L);S.lunge={t:0,dur:S.act.hitT,from:S.pos.clone(),dir:d.clone(),e,gap:e.gap||1.6}}}}}}
   function hurt(dmg,dx,dz){if(S.dead||S.hurtT<.12)return false;if(S.guard>.5){W.block(dmg,dx,dz);dmg*=.1;S.hp=Math.max(1,S.hp-dmg);return false}S.hp-=dmg*(S.mode==='boost'?.45:1);if(dmg>8){S.hurtT=0;S.vel.x+=dx*dmg*.5;S.vel.z+=dz*dmg*.5}else S.hurtT=Math.min(S.hurtT,.6);if(S.hp<=0){S.hp=0;S.dead=true;S.beam=S.breath=0;if(S.held){W.throw(S.held);S.held=null;S.carry=false}}return true}
-  function reset(q,yaw){S.pos.copy(q);S.safe.copy(q);if(yaw!==undefined)S.yaw=yaw;S.vel.set(0,0,0);Object.assign(S,{mode:'ground',hp:100,dead:false,act:null,beam:0,breath:0,heat:0,hotLock:false,carry:false,held:null,guard:0,charge:0,pitch:0,bank:0,through:0,inside:null,lunge:null,hurtT:9,landT:9,takeT:9,boostLock:0,combo:0});armed=false;buf=null;lock=0;smashCd=0}
-  return{S,update,hurt,reset}}
+  /** a blow that throws him: he flies, breaks walls on his way and catches himself after t seconds */
+  function knock(x,y,z,t=.7){if(S.dead||S.guard>.5)return false;if(S.mode==='ground'){S.pos.y+=.25;y=Math.max(y,5)}S.mode='hover';S.vel.set(x,y,z);S.flung=t;S.act=null;S.lunge=null;S.hurtT=0;armed=false;S.charge=0;buf=null;return true}
+  function reset(q,yaw){S.pos.copy(q);S.safe.copy(q);if(yaw!==undefined)S.yaw=yaw;S.vel.set(0,0,0);Object.assign(S,{mode:'ground',hp:100,dead:false,act:null,beam:0,breath:0,heat:0,hotLock:false,carry:false,held:null,guard:0,flung:0,chill:0,pull:null,charge:0,pitch:0,bank:0,through:0,inside:null,lunge:null,hurtT:9,landT:9,takeT:9,boostLock:0,combo:0});armed=false;buf=null;lock=0;smashCd=0}
+  return{S,update,hurt,knock,reset}}

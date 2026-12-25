@@ -41,8 +41,11 @@ hold 800 860 300; hold 912 800 9000; shot 4-swing
 hold 912 800 12000; shot 5-swing
 adb shell input keyevent BACK; sleep 12; shot 6-pause
 keep(){ adb logcat -d | grep -E " Copperline:|FATAL|ANR in|Fatal signal|Process $A" | tail -60 >> shots/log.txt; }
-# Then the flying hero, by way of the main menu
-for i in 1 2 3; do hold 200 790 150; sleep 8; shot t0-menu; hold 240 767 150; sleep 12; log "start titan" && break; done
+# The super villains, then the flying hero, by way of the main menu
+for i in 1 2 3; do hold 200 790 150; sleep 8; hold 240 790 150; sleep 12; log "start duel" && break; done
+sleep 45; shot v1-villain; hold 926 422 6000; shot v2-villain; log "start duel" && note "villains started"
+adb shell input keyevent BACK; sleep 12
+for i in 1 2 3; do hold 200 790 150; sleep 8; shot t0-menu; hold 240 660 150; sleep 12; log "start titan" && break; done
 sleep 25; shot t1-ashgar
 hold 804 876 9000; shot t2-hover
 hold 926 422 9000; shot t3-beams
