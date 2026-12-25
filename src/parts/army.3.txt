@@ -1,3 +1,4 @@
+    const now=bad(f.pos.x,f.pos.z);if(now||!bad(nx,nz)){f.pos.x=nx;f.pos.z=nz;if(now)for(let i=0;i<f.bx.length;i++){const b=f.bx[i];if(b.y1>f.pos.y+.5&&b.y0<f.pos.y+1.7&&nx>b.x0-.32&&nx<b.x1+.32&&nz>b.z0-.32&&nz<b.z1+.32){const l=nx-b.x0+.33,r=b.x1+.33-nx,n=nz-b.z0+.33,s=b.z1+.33-nz,m=min(l,r,n,s);if(m===l)f.pos.x-=l;else if(m===r)f.pos.x+=r;else if(m===n)f.pos.z-=n;else f.pos.z+=s;break}}}else if(!bad(nx,f.pos.z)){f.pos.x=nx;f.vel.z*=.5}else if(!bad(f.pos.x,nz)){f.pos.z=nz;f.vel.x*=.5}else if(f.state==='flee'){const x=f.fdx;f.fdx=-f.fdz;f.fdz=x}
     f.gy=floorIn(f.bx,f.pos.x,f.pos.z,f.pos.y+.1);f.pos.y=damp(f.pos.y,f.gy,14,dt)}
   function unit(f,dt,S){f.flash=max(0,f.flash-dt*8);if(f.fx>0)f.fx-=dt;
     if(f.state==='dead'||f.state==='down'){f.t+=dt;f.age+=dt;if(!f.asleep){f.rt+=dt;city.near(f.J[0],f.J[2],2.6,f.bx);const n=dt>.022?2:1;let v=0;for(let i=0;i<n;i++)v=ragStep(f,dt/n);ragPose(f);f.gy=floorIn(f.bx,f.J[0],f.J[2],f.J[1]);if(f.touch&&v<.35||f.rt>5)f.still+=dt;else f.still=0;if(f.still>.3)f.asleep=true}
@@ -23,6 +24,8 @@
     // look ahead for walls, rubble and other machines
     const fx=sin(e.yaw),fz=cos(e.yaw),R=e.type==='car'?1.05:1.7,la2=e.type==='car'?3.2:4.2,hx=e.pos.x+fx*(la2+e.v*.16),hz=e.pos.z+fz*(la2+e.v*.16);let block=false;city.near(hx,hz,R,e.bx);for(let q=0;q<e.bx.length;q++){const b=e.bx[q];if(b.y0<1.6&&b.y1>.7&&solid(b)){block=true;break}}
     for(const g of list){if(g===e||g.type!=='car'&&g.type!=='tank'||!g.used||g.state==='fly')continue;const x=g.pos.x-e.pos.x,z=g.pos.z-e.pos.z,a=x*fx+z*fz,b=x*-fz+z*fx,gap=(g.type==='tank'||e.type==='tank'?7.6:6);if(a>0&&a<gap+e.v*.8&&abs(b)<(g.type==='tank'||e.type==='tank'?2.7:2.0))v=min(v,max(0,(a-gap)*1.6))}
+    // civilian cars: slow down behind them, slip past when they stand
+    const O=army.others;if(O)for(let i=0;i<O.length;i++){const g=O[i];if(!g.alive)continue;const x=g.pos.x-e.pos.x,z=g.pos.z-e.pos.z,a=x*fx+z*fz,b=x*-fz+z*fx;if(a>0&&a<7+e.v*.7&&abs(b)<(e.type==='tank'?2.6:1.9)){if(e.type==='tank')continue;v=min(v,max(g.v>1?g.v:1.6,(a-6)*1.6))}}
     if(block){v=0;e.stuck+=dt}else e.stuck=max(0,e.stuck-dt);const dv=cl(v-e.v,-acc*2.3*dt,acc*dt);e.v=max(0,e.v+dv);if(block&&e.v>3)e.v=max(0,e.v-22*dt);
     const cur=2*sin(er)/la;e.steerA=damp(e.steerA,cl(Math.atan(wb*cur),-.6,.6),9,dt);
     e.dv=dv/dt;return stop<1.2&&last||stop<.5}
@@ -190,7 +193,7 @@
   function supply(dt,S){gate-=dt;for(const k in wait){const c=count(k);if(c<had[k])wait[k]=max(wait[k],BACK[k]*rr(.8,1.2));had[k]=c;if(wait[k]>0)wait[k]-=dt;if(c<WANT[k][level]&&wait[k]<=0&&gate<=0&&alive()<25&&!S.dead){gate=.35;const ok=k==='car'?spawnCar(S):k==='tank'?spawnTank(S):k==='drone'?spawnDrone(S):k==='heli'?spawnHeli(S):spawnRobot(S);if(ok){had[k]=c+1;wait[k]=k==='car'?1.4:.3}else wait[k]=.7}}}
 
   // --------------------------------------------------------------- frame
-  function update(dt,S){dt=min(dt,.05);if(dt<=0)return;S0=S;time+=dt;NOW.tp=time;if(S.speed===undefined)S.speed=S.vel.length();supply(dt,S);near.car=near.heli=near.robot=near.drone=1e9;
+  function update(dt,S){dt=min(dt,.05);if(dt<=0)return;S0=S;time+=dt;CLK.t=time;if(S.speed===undefined)S.speed=S.vel.length();supply(dt,S);near.car=near.heli=near.robot=near.drone=1e9;
     for(let i=list.length-1;i>=0;i--){const e=list[i];if(!e)continue;if(e.ice>0&&!e.frozen){e.iceT-=dt;if(e.iceT<0)e.ice=max(0,e.ice-dt*.4)}else if(e.frozen){e.iceT-=dt;if(e.iceT<0){e.frozen=false;e.ice=.6}}
       const t=e.type;if(t==='unit')unit(e,dt,S);else if(t==='car')car(e,dt,S);else if(t==='drone')drone(e,dt,S);else if(t==='heli')heli(e,dt,S);else if(t==='tank')tank(e,dt,S);else robot(e,dt,S);
       if(e.alive&&near[t]!==undefined){const d=hyp(e.pos.x-S.pos.x,e.pos.y-S.pos.y,e.pos.z-S.pos.z);if(d<near[t])near[t]=d}}
@@ -216,4 +219,6 @@
       if(e.type==='robot')robotFx(e,st,ring)}
     for(let i=0;i<PJ.length;i++){const q=PJ[i];if(q.k===3)ring(q.tg.x,q.tg.y+.06,q.tg.z,0,1,0,q.tg.y>1?2.3:6,q.tg.y>1?3:0,1-(q.life-q.t)/2.4,q.tg.y>1?.62:1)}
     g.instanceCount=n;K.st.visible=n>0;if(n)for(const k of['pa','pb','co','wi'])g.attributes[k].needsUpdate=true;mg.instanceCount=m;K.mk.visible=m>0;if(m)for(const k of['pa','nn','mk'])mg.attributes[k].needsUpdate=true}
-  const army={list,near,setLevel,update,hitSphere,hitRay,chill,nearest,alive,clear,camera:null,get level(){return level},_kit:K,_streets:[SX,SZ],_pool:pool,_strike:strike,_find:findSpot,_spot:spot,_ndead:()=>bodies.length,_begin:begin,_take:take,_unit:spawnUnit,_car:spawnCar,_tank:spawnTank,_drone:spawnDrone,_heli:spawnHeli,_robot:s=>spawnRobot(s),_shots:PJ,_atk:(e,k)=>startAtk(e,k)};return army}
+  const army={others:null,list,near,setLevel,update,hitSphere,hitRay,chill,nearest,alive,clear,camera:null,get level(){return level},_kit:K,_streets:[SX,SZ],_pool:pool,_strike:strike,_find:findSpot,_spot:spot,_ndead:()=>bodies.length,_begin:begin,_take:take,_unit:spawnUnit,_car:spawnCar,_tank:spawnTank,_drone:spawnDrone,_heli:spawnHeli,_robot:s=>spawnRobot(s),_shots:PJ,_atk:(e,k)=>startAtk(e,k)};return army}
+
+export{Mt,TW,PAR,NB,BONE,skel,builder,ragSpec,mkP,PN,eul,mul,frame,HEADR,HH,headP,floorIn,iSP};
