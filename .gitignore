@@ -6,3 +6,5 @@ key
 src/city.js
 src/hero.js
 src/foes.js
+src/titan.js
+src/army.js

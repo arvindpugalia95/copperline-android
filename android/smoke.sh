@@ -33,9 +33,20 @@ adb shell input swipe $((W*110/1000)) $((H*780/1000)) $((W*110/1000)) $((H*600/1
 hold 800 860 300; hold 912 800 9000; shot 4-swing
 hold 912 800 12000; shot 5-swing
 adb shell input keyevent BACK; sleep 12; shot 6-pause
+keep(){ adb logcat -d | grep -E " Copperline:|FATAL|ANR in|Fatal signal|Process $A" | tail -60 >> shots/log.txt; }
+# Second visit: the flying hero
+keep; adb shell am force-stop $A; adb logcat -c; adb shell am start -W -n $A/.MainActivity
+for i in $(seq 48); do log "LOG ready\|INFO ready" && break; clear; sleep 5; done
+for i in $(seq 20); do sleep 8; shot t0-menu; python3 /tmp/drawn.py shots/t0-menu.png && break; done
+for i in 1 2 3 4; do hold 240 767 150; sleep 12; log "start titan" && break; done
+sleep 25; shot t1-ashgar
+hold 804 876 9000; shot t2-hover
+hold 926 422 9000; shot t3-beams
+hold 915 820 12000; shot t4-boost
+log "start titan" || { echo 'Ashgar never started'; exit 1; }
 adb shell pidof $A > shots/pid.txt
-adb logcat -d | grep -E " Copperline:|FATAL|ANR in|Fatal signal|Process $A" | tail -60 > shots/log.txt
+keep
 cat shots/log.txt shots/pid.txt
 test -s shots/pid.txt || exit 1
 grep -q "start free" shots/log.txt || { echo 'play never started'; exit 1; }
-python3 /tmp/drawn.py shots/*.png
+python3 /tmp/drawn.py shots/[0-9]-*.png
