@@ -1,0 +1,169 @@
+// Input for Copperline: Xbox-style pad, touch, keyboard + mouse, merged into one object.
+//
+//   const input=createInput(canvas,store)
+//   const I=input.poll(dt)         call EVERY frame, in menus too (menu focus with the pad is driven from here). Always the same object:
+//     mx,my        move stick, -1..1, my +1 = forward
+//     lx,ly        camera change THIS frame in radians. lx + = look right, ly + = look up (invert Y already applied).
+//                  With forward=(sin a,0,cos a) looking right means yaw -= lx.
+//     swing        RT / big button / Shift / left mouse, held.  sprint = L3 toggle OR swing held (use it on the ground)
+//     jump,jumpP,jumpR  zipP  attackP  heavyP  dodgeP  dive(B held)  trick(LB held)  reel(RB held)  resetP(R3)  pauseP(Start, Esc, pad unplugged)
+//     source       'pad' | 'touch' | 'key'  (also document.body.dataset.source, and a window event 'cl-source')
+//   input.context('air'|'ground'|'fight')   which touch buttons show; cheap, may be called every frame
+//   input.rumble(strong 0..1, weak 0..1, ms)
+//   input.releaseAll()             drop everything; what is still held on the pad counts again only after it was let go
+//   input.back()                   for the Android back key: pause in play, "back" in menus
+//
+// Whether a menu is open is read from document.body.dataset.screen, which hud.js sets. In menus every game field is 0/false and
+// the pad / arrow keys send window events 'cl-nav' (detail 'up','down','left','right','ok','back') that hud.js listens to.
+const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v;
+const ACTS=['swing','jump','zip','attack','heavy','dodge','trick','reel','sprintT','reset','pause'];
+const KEYS={ShiftLeft:'swing',ShiftRight:'swing',Space:'jump',KeyQ:'zip',KeyE:'attack',KeyF:'heavy',KeyC:'dodge',KeyT:'trick',KeyR:'reel',KeyV:'reset',Escape:'pause'};
+const NAVK={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',KeyW:'up',KeyS:'down',KeyA:'left',KeyD:'right',Enter:'ok',NumpadEnter:'ok',Space:'ok',Escape:'back',Backspace:'back'};
+const svg=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+export const ICONS={
+  swing:svg('<path d="M5 3h14M12 3c.4 6.5-1 10.5-4.6 13.6"/><circle cx="6" cy="18.5" r="2.5"/>'),
+  run:svg('<path d="M4 5l7 7-7 7M12.5 5l7 7-7 7"/>'),
+  jump:svg('<path d="M12 17V4M6.5 9.500L12 4l5.5 5.500M5 21h14"/>'),
+  zip:svg('<path d="M3.5 20.500L13.5 10.500M7.5 10.500h6v6"/><circle cx="18.5" cy="5.5" r="2.7"/>'),
+  reel:svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4"/><path d="M12 4h9"/>'),
+  dodge:svg('<path d="M20 18c0-7-4-10-14-10M10.5 3.500L6 8l4.5 4.5"/>'),
+  dive:svg('<path d="M12 3v16M6 13l6 6 6-6M5 4v4M19 4v4"/>'),
+  trick:svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.700M17.6 2v4.700h-4.7"/>'),
+  attack:svg('<path d="M12 2.500v5M12 16.500v5M2.5 12h5M16.5 12h5M5.5 5.500L8.8 8.800M15.2 15.200l3.3 3.300M18.5 5.500l-3.3 3.300M8.8 15.200l-3.3 3.3"/>'),
+  heavy:svg('<path d="M12 2.500v10M7.5 8.500l4.5 4.5 4.5-4.500M3 16.500l4 1.500M21 16.500l-4 1.500M8 21.500h8"/>')};
+// Slots sit at fixed places (CSS .s0 to .s5) and only their action changes, so the thumb never has to look for them.
+const CTX={
+  ground:[['swing','Run','run'],['jump','Jump'],['zip','Zip'],['attack','Attack'],['dodge','Dodge'],null],
+  air:[['swing','Swing'],['jump','Jump'],['zip','Zip'],['reel','Reel'],['dodge','Dive','dive'],['trick','Trick']],
+  fight:[['attack','Attack'],['dodge','Dodge'],['heavy','Heavy'],['swing','Swing'],['jump','Jump'],['zip','Zip']]};
+const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.05,PITCH=2.1,STICK=52;
+
+export function createInput(canvas,store){
+  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,sprint:false,resetP:false,pauseP:false,source:'key'};
+  const body=document.body,get=(k,d)=>store&&store.get?store.get(k,d):d,inMenu=()=>!!body.dataset.screen&&body.dataset.screen!=='play';
+  const zero=()=>Object.fromEntries(ACTS.map(a=>[a,false]));
+  const key=zero(),tap=zero(),tch=zero(),pad=zero(),prev=zero(),block=zero();
+  let source='',lookX=0,lookY=0,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
+  function setSource(s){if(s===source)return;source=out.source=s;body.dataset.source=s;if(s!=='touch')dropTouches();window.dispatchEvent(new CustomEvent('cl-source',{detail:s}))}
+  const nav=d=>window.dispatchEvent(new CustomEvent('cl-nav',{detail:d}));
+
+  /* ---------- keyboard and mouse ---------- */
+  const down=new Set();
+  const now=()=>performance.now();
+  addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(now()-lastPadT<300&&NAVK[e.code]){e.preventDefault();return}            // Android repeats pad buttons as key events
+    const menu=inMenu();
+    if(menu){const n=NAVK[e.code];if(n){e.preventDefault();if(!e.repeat||n!=='ok'&&n!=='back'){setSource('key');nav(n)}}return}
+    if(KEYS[e.code]||/^Key[WASD]$|^Arrow/.test(e.code)){e.preventDefault();setSource('key');if(!e.repeat){down.add(e.code);const a=KEYS[e.code];if(a)tap[a]=true}}
+  });
+  addEventListener('keyup',e=>down.delete(e.code));
+  let mouseL=false;
+  addEventListener('mousemove',e=>{if(document.pointerLockElement!==canvas||inMenu())return;lookX+=e.movementX*MOUSE_PX;lookY-=e.movementY*MOUSE_PX});
+
+  /* ---------- touch ---------- */
+  let layer=document.getElementById('touch');
+  if(!layer){layer=document.createElement('div');layer.id='touch';body.appendChild(layer)}
+  const base=document.createElement('div'),knob=document.createElement('i');base.className='stick idle';base.appendChild(knob);layer.appendChild(base);
+  const slots=[];for(let i=0;i<6;i++){const el=document.createElement('div');el.className='tb s'+i;layer.appendChild(el);slots.push({el,act:null,shown:'',want:null,id:null,x:0,y:0,r:0})}
+  const fingers=new Map();let stick=null,ctx='',wantCtx='air',wantT=0;
+  function paint(s,i){const d=CTX[ctx][i];const k=d?d[1]:'';if(s.shown===k)return;s.shown=k;s.act=d?d[0]:null;s.el.classList.toggle('off',!d);if(d)s.el.innerHTML=ICONS[d[2]||d[0]]+'<b>'+d[1]+'</b>'}
+  function applyCtx(c){ctx=c;slots.forEach((s,i)=>{if(s.id===null)paint(s,i)})}            // a button under a thumb keeps its job until it is let go
+  function measure(){for(const s of slots){const r=s.el.getBoundingClientRect();s.x=r.left+r.width/2;s.y=r.top+r.height/2;s.r=r.width/2}}
+  function restStick(){stick=null;base.className='stick idle';base.style.transform='';knob.style.transform='';}
+  function press(s,on,id){s.id=on?id:null;if(s.act)tch[s.act]=on;if(on&&s.act)tap[s.act]=true;s.el.classList.toggle('on',on);if(!on)paint(s,slots.indexOf(s))}
+  function dropFinger(id){const f=fingers.get(id);if(!f)return;fingers.delete(id);if(f===stick)restStick();if(f.slot)press(f.slot,false)}
+  function dropTouches(){for(const id of [...fingers.keys()])dropFinger(id);for(const a of ACTS)tch[a]=false}
+  addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'){setSource('key');if(inMenu()||e.target.closest&&e.target.closest('button'))return;
+      if(e.button===0){mouseL=true;tap.swing=true;if(document.pointerLockElement!==canvas&&canvas.requestPointerLock)try{const p=canvas.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(_){}}return}
+    setSource('touch');if(inMenu()||e.target.closest&&e.target.closest('button'))return;
+    e.preventDefault();measure();dropFinger(e.pointerId);
+    const x=e.clientX,y=e.clientY,f={x,y,sx:x,sy:y,slot:null,look:false,moved:false};let bd=1e9;
+    for(const s of slots){if(!s.act||s.id!==null)continue;const d=Math.hypot(x-s.x,y-s.y)-s.r;if(d<12&&d<bd){bd=d;f.slot=s}}
+    if(f.slot)press(f.slot,true,e.pointerId);
+    else if(x<innerWidth*.42){if(stick)return;stick=f;const m=STICK+10;f.sx=cl(x,m,innerWidth);f.sy=cl(y,m,innerHeight-m);base.className='stick';const l=layer.getBoundingClientRect();base.style.transform=`translate(${f.sx-l.left}px,${f.sy-l.top}px)`;moveKnob()}
+    else f.look=true;
+    fingers.set(e.pointerId,f)},{passive:false});
+  function moveKnob(){const dx=stick.x-stick.sx,dy=stick.y-stick.sy,l=Math.hypot(dx,dy);const k=l>STICK?STICK/l:1;knob.style.transform=`translate(${dx*k}px,${dy*k}px)`;
+    if(l>STICK*1.7){const m=(l-STICK*1.7)/l;stick.sx+=dx*m;stick.sy+=dy*m;const r=layer.getBoundingClientRect();base.style.transform=`translate(${stick.sx-r.left}px,${stick.sy-r.top}px)`}}
+  addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f)return;const dx=e.clientX-f.x,dy=e.clientY-f.y;
+    if(f===stick){f.x=e.clientX;f.y=e.clientY;moveKnob();return}
+    if(!f.moved){if(Math.hypot(e.clientX-f.sx,e.clientY-f.sy)<(f.slot?9:3))return;f.moved=true;f.x=e.clientX;f.y=e.clientY;return}
+    f.x=e.clientX;f.y=e.clientY;if(f.look||f.slot&&f.slot.act==='swing'){lookX+=dx*LOOK_PX;lookY-=dy*LOOK_PX*.85}});
+  const up=e=>{if(e.pointerType==='mouse'){if(e.button===0||e.type==='pointercancel')mouseL=false;return}dropFinger(e.pointerId)};
+  addEventListener('pointerup',up);addEventListener('pointercancel',up);
+  const noneLeft=e=>{if(e.touches.length===0)dropTouches()};addEventListener('touchend',noneLeft);addEventListener('touchcancel',noneLeft);   // Android can lose a pointerup
+  addEventListener('contextmenu',e=>e.preventDefault());
+
+  /* ---------- pad ---------- */
+  const P={idx:-1,ref:null,mx:0,my:0,lx:0,ly:0,rt:false,lt:false,push:0,layout:'',neg4:false,neg25:0,neg45:0,lts:0,rts:0},nv={up:0,down:0,left:0,right:0,ok:false,back:false,dir:'',rep:0};
+  const bv=(g,i)=>{const b=g.buttons[i];return b?typeof b==='number'?b:Math.max(b.value||0,b.pressed?1:0):0},ax=(g,i)=>{const v=g.axes[i];return Number.isFinite(v)?v:0};
+  // where things are on this pad. Standard: as the spec says. Otherwise: Android WebView gives 17 buttons in spec order with the triggers as axes; raw xpad has 11 buttons; raw HID 15 or 16.
+  const STD={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,ST:9,L3:10,R3:11,U:12,D:13,L:14,R:15},
+    XPAD={A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:-1,RT:-1,ST:7,L3:9,R3:10,U:-1,D:-1,L:-1,R:-1},HID={A:0,B:1,X:3,Y:4,LB:6,RB:7,LT:8,RT:9,ST:11,L3:13,R3:14,U:-1,D:-1,L:-1,R:-1};
+  const maps=g=>g.mapping==='standard'?STD:g.buttons.length<=11?XPAD:g.buttons.length<=16?HID:STD;
+  function trig(g,m){let l=bv(g,m.LT),r=bv(g,m.RT);
+    if(g.mapping!=='standard'&&g.axes.length>=6){const a=ax(g,2),b=ax(g,4),c=ax(g,5);
+      if(!P.layout){P.neg25=a<-.9&&c<-.9&&b>-.5?P.neg25+1:0;P.neg45=b<-.9&&c<-.9&&a>-.5?P.neg45+1:0;if(P.neg25>12)P.layout='25';else if(P.neg45>4)P.layout='45'}
+      if(P.layout==='25'){l=Math.max(l,(a+1)/2);r=Math.max(r,(c+1)/2)}
+      else if(P.neg25===0){if(b<-.5||c<-.5)P.neg4=true;const n=P.neg4||P.layout==='45';l=Math.max(l,n?(b||-1)/2+.5:b);r=Math.max(r,n?(c||-1)/2+.5:c)}}
+    P.lts=l;P.rts=r;P.lt=l>(P.lt?.2:.35);P.rt=r>(P.rt?.2:.35)}
+  function dead(x,y,z,o){const l=Math.hypot(x,y);if(l<z){o.x=o.y=0;return 0}const k=cl((l-z)/(.94-z));o.x=x/l*k;o.y=y/l*k;return k}
+  const v={x:0,y:0};
+  function pickPad(){let list;try{list=navigator.getGamepads?navigator.getGamepads():[]}catch(_){return null}
+    let first=null,act=null;for(let i=0;i<list.length;i++){const g=list[i];if(!g||g.connected===false||g.axes.length<2||g.buttons.length<8)continue;first=first||g;if(g.index===P.idx)first=g;
+      if(!act){const m=maps(g);for(const k of ['A','B','X','Y','ST','LB','RB'])if(bv(g,m[k])>.5){act=g;break}}}
+    return act&&first&&first.index!==P.idx?act:first||act}
+  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;nv.dir='';nv.ok=nv.back=false}
+  function readPad(dt,menu){const g=pickPad();
+    if(!g){if(P.idx>=0){P.idx=-1;P.ref=null;padClear();if(source==='pad'){if(!menu)forcePause=true;setSource(matchMedia('(pointer:coarse)').matches?'touch':'key')}}return}
+    if(g.index!==P.idx){padClear();P.idx=g.index;P.layout='';P.neg4=false;P.neg25=P.neg45=0}
+    P.ref=g;const m=maps(g);trig(g,m);const rx=P.layout==='25'?3:2,ry=P.layout==='25'?4:3;
+    pad.swing=P.rt;pad.zip=P.lt;pad.jump=bv(g,m.A)>.5;pad.dodge=bv(g,m.B)>.5;pad.attack=bv(g,m.X)>.5;pad.heavy=bv(g,m.Y)>.5;pad.trick=bv(g,m.LB)>.5;pad.reel=bv(g,m.RB)>.5;pad.sprintT=bv(g,m.L3)>.5;pad.reset=bv(g,m.R3)>.5;pad.pause=bv(g,m.ST)>.5;
+    let ml=dead(ax(g,0),ax(g,1),.16,v);P.mx=v.x;P.my=-v.y;
+    const ll=dead(ax(g,rx),ax(g,ry),.13,v);
+    const c=ll>0?Math.pow(ll,1.75)/ll:0;P.push=ll>.93?Math.min(1,P.push+dt/.55):Math.max(0,P.push-dt/.12);const acc=1+.55*P.push*P.push;P.lx=v.x*c*acc*YAW;P.ly=-v.y*c*PITCH*(1+.2*P.push);
+    let du=bv(g,m.U)>.5,dd=bv(g,m.D)>.5,dl=bv(g,m.L)>.5,dr=bv(g,m.R)>.5;
+    if(g.mapping!=='standard'){if(g.axes.length>=8){dl=dl||ax(g,6)<-.5;dr=dr||ax(g,6)>.5;du=du||ax(g,7)<-.5;dd=dd||ax(g,7)>.5}}
+    let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const a of ACTS)if(pad[a]){used=true;break}
+    if(used){lastPadT=now();setSource('pad')}
+    if(menu){let d=du?'up':dd?'down':dl?'left':dr?'right':'';if(!d&&ml>.55)d=Math.abs(P.mx)>Math.abs(P.my)?P.mx>0?'right':'left':P.my>0?'up':'down';
+      if(d!==nv.dir){nv.dir=d;nv.rep=.42;if(d)nav(d)}else if(d){nv.rep-=dt;if(nv.rep<=0){nv.rep=.11;nav(d)}}
+      const ok=pad.jump,bk=pad.dodge||pad.pause;                                    // Start leaves the pause screen too
+      if(ok&&!nv.ok&&!block.jump)nav('ok');if(bk&&!nv.back&&!block.dodge&&!block.pause)nav('back');nv.ok=ok;nv.back=bk}
+    else nv.dir=''}
+
+  function releaseAll(){down.clear();mouseL=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=0;sprintOn=false;P.push=0;
+    for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false}
+  addEventListener('blur',releaseAll);addEventListener('pagehide',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
+  addEventListener('orientationchange',dropTouches);
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){mouseL=false;if(!inMenu()&&source==='key'&&lastLock)forcePause=true}lastLock=document.pointerLockElement===canvas});let lastLock=false;
+
+  function poll(dt){
+    dt=cl(dt||0,0,.1);const menu=inMenu();
+    if(menu!==lastMenu){lastMenu=menu;releaseAll();if(menu&&document.pointerLockElement)document.exitPointerLock()}
+    readPad(dt,menu);
+    if(menu){for(const a of ACTS){if(!pad[a])block[a]=false;tap[a]=prev[a]=false}for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false;lookX=lookY=0;forcePause=false;return out}
+    if(wantCtx!==ctx&&(wantT+=dt)>.12)applyCtx(wantCtx);
+    key.swing=mouseL;for(const a of ACTS)if(a!=='swing')key[a]=false;for(const c of down){const a=KEYS[c];if(a)key[a]=true}
+    let mx=0,my=0;const k=(a,b)=>down.has(a)||down.has(b)?1:0;mx=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft');my=k('KeyW','ArrowUp')-k('KeyS','ArrowDown');
+    if(stick){const l=dead((stick.x-stick.sx)/STICK,(stick.y-stick.sy)/STICK,.14,v);if(l){mx+=v.x;my-=v.y}}
+    if(source==='pad'){mx+=P.mx;my+=P.my}
+    const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}out.mx=mx;out.my=my;
+    const sp=get('camSpeed',1),inv=get('invertY',false)?-1:1;
+    out.lx=lookX*sp+(source==='pad'?P.lx*dt*sp:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*sp:0))*inv;lookX=lookY=0;
+    for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
+      const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
+      switch(a){case 'swing':out.swing=on;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
+        case 'dodge':out.dive=on;out.dodgeP=p;break;case 'trick':out.trick=on;break;case 'reel':out.reel=on;break;case 'sprintT':if(p)sprintOn=!sprintOn;break;case 'reset':out.resetP=p;break;case 'pause':out.pauseP=p}}
+    sprintIdle=ml<.2?sprintIdle+dt:0;if(sprintIdle>.35)sprintOn=false;out.sprint=sprintOn||out.swing;
+    if(forcePause){out.pauseP=true;forcePause=false}
+    return out}
+
+  let buzzT=0;
+  function rumble(s,w=0,ms=60){s=cl(s);w=cl(w);if(source==='pad'){const g=P.ref,a=g&&(g.vibrationActuator||g.hapticActuators&&g.hapticActuators[0]);if(!a)return;
+      try{const p=a.playEffect?a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:s,weakMagnitude:w}):a.pulse&&a.pulse(Math.max(s,w),ms);p&&p.catch&&p.catch(()=>{})}catch(_){}}
+    else if(source==='touch'&&navigator.vibrate){const p=Math.max(s,w*.6),t=now();if(p<.15||t<buzzT)return;const d=Math.round(cl(ms*p*.5,8,70));buzzT=t+d+35;try{navigator.vibrate(d)}catch(_){}}}
+  applyCtx('air');setSource(matchMedia('(pointer:coarse)').matches?'touch':'key');
+  return{poll,rumble,releaseAll,context(c){if(CTX[c]&&c!==wantCtx){wantCtx=c;wantT=0}},back(){if(inMenu())nav('back');else forcePause=true},get source(){return source}}}
