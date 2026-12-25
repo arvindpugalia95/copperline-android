@@ -1,0 +1,90 @@
+package com.arvind.copperline;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+/** Full-screen host for the game page that ships inside the app. No internet permission: it runs offline. */
+public class MainActivity extends Activity {
+  private WebView web;
+
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    if (Build.VERSION.SDK_INT >= 28) {
+      WindowManager.LayoutParams p = getWindow().getAttributes();
+      p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+      getWindow().setAttributes(p);
+    }
+    web = new WebView(this);
+    web.setBackgroundColor(0xFF17120F);
+    web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    web.setVerticalScrollBarEnabled(false);
+    web.setHorizontalScrollBarEnabled(false);
+    web.setLongClickable(false);
+    web.setOnLongClickListener(v -> true);
+    web.setHapticFeedbackEnabled(false);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setMediaPlaybackRequiresUserGesture(false);
+    s.setTextZoom(100);
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onConsoleMessage(ConsoleMessage m) {
+        Log.i("Copperline", m.messageLevel() + " " + m.message() + " @" + m.lineNumber());
+        return true;
+      }
+    });
+    web.setWebViewClient(new WebViewClient() {
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+        recreate(); // the phone ran out of graphics memory: reload instead of crashing
+        return true;
+      }
+      @Override public void onPageFinished(WebView v, String url) { Log.i("Copperline", "page ready"); }
+    });
+    setContentView(web);
+    web.loadUrl("file:///android_asset/index.html");
+    web.requestFocus();
+  }
+
+  private void hideBars() {
+    if (Build.VERSION.SDK_INT >= 30) {
+      getWindow().setDecorFitsSystemWindows(false);
+      WindowInsetsController c = getWindow().getInsetsController();
+      if (c != null) {
+        c.hide(WindowInsets.Type.systemBars());
+        c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+      }
+    } else {
+      getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+  }
+
+  @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); }
+  @Override protected void onPause() { web.onPause(); super.onPause(); }
+  @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
+  @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+  // some phones turn the pad's B button into Back: the game already reads B itself
+  @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+    if (e.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK && (e.getSource() & android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) return true;
+    return super.dispatchKeyEvent(e);
+  }
+
+  @Override public void onBackPressed() {
+    web.evaluateJavascript("window.onAppBack?window.onAppBack():1", r -> { if ("1".equals(r)) finish(); });
+  }
+}

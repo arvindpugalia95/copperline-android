@@ -1,0 +1,1 @@
+{"name":"copperline-android","private":true,"version":"1.0.0","type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"@fontsource/barlow":"5.0.13","@fontsource/big-shoulders-display":"5.0.13","esbuild":"0.21.5","three":"0.160.0"}}
