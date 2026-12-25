@@ -1,4 +1,3 @@
-    const lx=q*hx,TH=9+s,SH=11+s,FT=13+s;R.cyl(.78,.78,1.0,16,Mt(lx+q*.1,hip,0,0,0,PI/2),TH,DGREEN,PAINT);R.box(1.05,th-.7,1.15,.25,Mt(lx,hip-th/2,0),TH,GREEN,PAINT);R.box(.8,th-1.5,.22,.08,Mt(lx,hip-th/2,.62),TH,CREAM,PAINT);R.rod([lx+q*.62,hip-.5,-.35],[lx+q*.62,kn+.45,-.3],.15,8,TH,STEEL,METAL);
     R.cyl(.66,.66,1.3,16,Mt(lx,kn,0,0,0,PI/2),SH,DARK,METAL);R.box(.9,.8,.28,.1,Mt(lx,kn+.05,.72),SH,AMBER,PAINT);R.lathe([[.42,-2.35],[.70,-1.95],[.92,-1.2],[.86,-.6],[.60,-.1]],14,Mt(lx,kn,0),SH,GREEN,PAINT,(a,b)=>b<kn-1.35?CREAM:0);for(const k of[-.5,.5])R.rod([lx+k,kn-.4,-.75],[lx+k*.7,an+.35,-.42],.10,7,SH,STEEL,METAL);
     R.ball(.55,12,Mt(lx,an+.05,0),FT,DARK,METAL);R.box(1.75,.5,2.1,.2,Mt(lx,.34,.12),FT,DGREEN,PAINT);for(const k of[-.55,0,.55])R.box(.46,.40,.95,.14,Mt(lx+k*1.05,.24,1.45,.06,k*.25),FT,STEEL,METAL);R.box(.8,.36,.8,.14,Mt(lx,.24,-1.15),FT,STEEL,METAL);R.box(1.85,.12,2.2,.04,Mt(lx,.09,.12),FT,DARK,METAL)}
   return R.build(1,.30)}
@@ -16,30 +15,35 @@ function detailTex(){const S=256,d=new Uint8Array(S*S*4),r=rng(77),n=64,v=new Fl
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){const i=x+y*S,u=x/S,w=y/S,f=N(u*4,w*4,4)*.5+N(u*12,w*12,12)*.3+N(u*40,w*40,40)*.2,q=N(u*24+5,w*24,24)*.6+N(u*60,w*60,60)*.4;d[i*4]=f*255;d[i*4+1]=255*max(sc[i]*.8,smooth(.74,.82,q));d[i*4+2]=pan[i];d[i*4+3]=255}
   const t=new T.DataTexture(d,S,S,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t}
 
+/** Material of every rigid machine. Emissive codes in pm.w: 0 steady, 0-1 blinks, 2 3 tank tracks, 4 charge, 5 takes the row's paint, 7 brake lamp, 8 9 turn lamps. */
+export function machineMaterial(uB,sun){
+  // machines. flags: x burnt, y flash, z charge glow, w ice; second texel: track scroll left, right, lights on, heat of the burn
+  const rv=`#include <common>\n${BONE}\nattribute float bI;attribute vec4 cl,pm;`,dt=detailTex();
+  const rm=new T.MeshStandardMaterial({map:dt,roughness:1,metalness:1,envMapIntensity:.9});haze(rm,s=>{s.uniforms.tB=uB;sun&&sun(s);
+    s.vertexShader=s.vertexShader.replace('#include <common>',rv+'\nvarying vec4 vCl,vPm,vF,vG;varying vec3 vOP;').replace('#include <beginnormal_vertex>','mat4 gM=gBone(bI);vec3 objectNormal=mat3(gM)*normal;').replace('#include <begin_vertex>','vec3 transformed=(gM*vec4(position,1.)).xyz;vCl=cl;vPm=pm;if(pm.w>4.5&&pm.w<5.5)vCl.rgb*=gTex(0).rgb;vF=gTex(9);vG=gTex(10);vOP=position;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vCl,vPm,vF,vG;varying vec3 vOP;'+ICE).replace('#include <map_fragment>',`vec4 gD=texture2D(map,vMapUv);float gE=step(.01,vPm.z)*(1.-step(3.5,vPm.w));vec3 gA=vCl.rgb;float gMt=vPm.y;
+ {float chip=gD.g*(1.-gE)*step(.1,vPm.x)*(vPm.w>4.5&&vPm.w<5.5||vPm.w<0.?.10:1.);gA=mix(gA*mix(.74,1.08,gD.r),vec3(.30,.27,.24),chip*.45);gA*=mix(.62,1.,gD.b);gA=mix(gA,vec3(.20,.15,.11),smoothstep(.45,.85,gD.r)*(1.-smoothstep(0.,1.1,vOP.y+.25))*.55*(1.-gE));}
+ if(vPm.w>1.5&&vPm.w<3.5){float sc=fract(vOP.z*3.4*sign(vOP.y-.56)+(vPm.w<2.5?vG.x:vG.y));gA*=.35+.85*smoothstep(.08,.16,sc)*(1.-smoothstep(.62,.70,sc));}
+ gA*=mix(.5,1.,vCl.a);gA=mix(gA,vec3(.030,.026,.025)*(.5+gD.r),vF.x);gA=iceCol(gA,vF.w,vOP);diffuseColor.rgb=gA;`)
+     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(vPm.x+(gD.r-.5)*.25,.95,vF.x),.05,1.);roughnessFactor=mix(roughnessFactor,.14,vF.w);').replace('#include <metalnessmap_fragment>','float metalnessFactor=gMt*(1.-vF.x)*(1.-vF.w)*(1.-gD.g*.4);')
+     .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vCl.a*vCl.a;reflectedLight.indirectSpecular*=vCl.a*vCl.a;')
+     .replace('#include <opaque_fragment>',`{float gR=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),2.5);float bl=vPm.w>0.&&vPm.w<1.5?.12+.88*step(.35,sin(uTime*11.+vPm.w*6.2832)):1.;float ch=vPm.w<3.5||(vPm.w>4.5&&vPm.w<6.5)?1.:vPm.w<4.5?.12+vF.z*2.6:vPm.w<7.5?.22+vG.x*1.7:step(0.,sin(uTime*9.5))*max(0.,vPm.w<8.5?vG.y:-vG.y);outgoingLight+=vCl.rgb*vPm.z*bl*ch*vG.z*(1.-vF.w*.8);
+ float em=smoothstep(.60,.78,gD.r+.05*sin(uTime*2.3+vOP.x*1.7+vOP.z*1.3))*vG.w*vG.w;outgoingLight+=vec3(1.15,.24,.03)*em*(.55+.45*gD.r);outgoingLight+=vec3(1.,.8,.55)*vF.y*(.08+gR*.6)+vec3(.35,.6,.9)*vF.w*gR*.7;}\n#include <opaque_fragment>`)});rm.customProgramCacheKey=()=>'guardR';
+  const rd=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});rd.onBeforeCompile=s=>{s.uniforms.tB=uB;s.vertexShader=s.vertexShader.replace('#include <common>',rv).replace('#include <begin_vertex>','vec3 transformed=(gBone(bI)*vec4(position,1.)).xyz;')};rd.customProgramCacheKey=()=>'guardRD';
+  return{rm,rd}}
+
 const FXN=150,MKN=16,SHN=64;
-function kit(scene,tex){const data=new Float32Array(TW*NR*4),tB=new T.DataTexture(data,TW,NR,T.RGBAFormat,T.FloatType);tB.needsUpdate=true;const uB={value:tB},K={data,tB};
+function kit(scene,tex,sun){const data=new Float32Array(TW*NR*4),tB=new T.DataTexture(data,TW,NR,T.RGBAFormat,T.FloatType);tB.needsUpdate=true;const uB={value:tB},K={data,tB};
   if(!tex)tex=createFoes({add(){}},{near(){}},{})._kit.tex;                                                      // cloth and skin atlas of the street gang
   const pv=`#include <common>\n${BONE}\nattribute vec4 bI,bW;attribute vec3 sva;mat4 gSkin(){mat4 m=gBone(bI.x)*bW.x;if(bW.y>0.)m+=gBone(bI.y)*bW.y;if(bW.z>0.)m+=gBone(bI.z)*bW.z;if(bW.w>0.)m+=gBone(bI.w)*bW.w;return m;}`;
-  const pm=new T.MeshStandardMaterial({map:tex.map,normalMap:tex.nrm,roughness:1,metalness:1,envMapIntensity:.9});haze(pm,s=>{s.uniforms.tB=uB;
+  const pm=new T.MeshStandardMaterial({map:tex.map,normalMap:tex.nrm,roughness:1,metalness:1,envMapIntensity:.9});haze(pm,s=>{s.uniforms.tB=uB;sun&&sun(s);
     s.vertexShader=s.vertexShader.replace('#include <common>',pv+'\nvarying vec3 vTint;varying vec4 vFx;varying vec3 vOP;').replace('#include <beginnormal_vertex>','mat4 gM=gSkin();vec3 objectNormal=mat3(gM)*normal;').replace('#include <begin_vertex>','vec3 transformed=(gM*vec4(position,1.)).xyz;vec4 gF=gTex(9);vTint=gTex(int(sva.x+.5)).rgb;vFx=vec4(sva.z,gF.yzw);vOP=position;');
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vTint;varying vec4 vFx;varying vec3 vOP;'+ICE).replace('#include <map_fragment>','vec4 gC=texture2D(map,vMapUv);diffuseColor.rgb=mix(gC.rgb,gC.rgb*vTint,gC.a)*mix(.55,1.,vFx.x);diffuseColor.rgb=iceCol(diffuseColor.rgb,vFx.w,vOP*2.);')
      .replace('#include <roughnessmap_fragment>','vec4 gN=texture2D(normalMap,vNormalMapUv);float roughnessFactor=mix(gN.b,.16,vFx.w);').replace('#include <metalnessmap_fragment>','float metalnessFactor=gN.a*(1.-vFx.w);')
      .replace('#include <normal_fragment_maps>','{vec2 q=(gN.rg*2.-1.)*1.1;normal=normalize(tbn*vec3(q,sqrt(max(.05,1.-dot(q,q)))));}').replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vFx.x*vFx.x;reflectedLight.indirectSpecular*=vFx.x*vFx.x;')
      .replace('#include <opaque_fragment>','{float gR=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),2.5);outgoingLight+=vec3(1.,.36,.08)*gR*vFx.z*.8+vec3(1.,.86,.7)*vFx.y*(.05+gR*.7)+vec3(.35,.6,.9)*vFx.w*gR*.7;}\n#include <opaque_fragment>')});pm.customProgramCacheKey=()=>'guardP';
   const pd=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});pd.onBeforeCompile=s=>{s.uniforms.tB=uB;s.vertexShader=s.vertexShader.replace('#include <common>',pv).replace('#include <begin_vertex>','vec3 transformed=(gSkin()*vec4(position,1.)).xyz;')};pd.customProgramCacheKey=()=>'guardPD';
-  // machines. flags: x burnt, y flash, z charge glow, w ice; second texel: track scroll left, right, lights on, heat of the burn
-  const rv=`#include <common>\n${BONE}\nattribute float bI;attribute vec4 cl,pm;`,dt=detailTex();
-  const rm=new T.MeshStandardMaterial({map:dt,roughness:1,metalness:1,envMapIntensity:.9});haze(rm,s=>{s.uniforms.tB=uB;
-    s.vertexShader=s.vertexShader.replace('#include <common>',rv+'\nvarying vec4 vCl,vPm,vF,vG;varying vec3 vOP;').replace('#include <beginnormal_vertex>','mat4 gM=gBone(bI);vec3 objectNormal=mat3(gM)*normal;').replace('#include <begin_vertex>','vec3 transformed=(gM*vec4(position,1.)).xyz;vCl=cl;vPm=pm;vF=gTex(9);vG=gTex(10);vOP=position;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vCl,vPm,vF,vG;varying vec3 vOP;'+ICE).replace('#include <map_fragment>',`vec4 gD=texture2D(map,vMapUv);float gE=step(.01,vPm.z)*(1.-step(3.5,vPm.w));vec3 gA=vCl.rgb;float gMt=vPm.y;
- {float chip=gD.g*(1.-gE)*step(.1,vPm.x);gA=mix(gA*mix(.74,1.08,gD.r),vec3(.30,.27,.24),chip*.45);gA*=mix(.62,1.,gD.b);gA=mix(gA,vec3(.20,.15,.11),smoothstep(.45,.85,gD.r)*(1.-smoothstep(0.,1.1,vOP.y+.25))*.55*(1.-gE));}
- if(vPm.w>1.5&&vPm.w<3.5){float sc=fract(vOP.z*3.4*sign(vOP.y-.56)+(vPm.w<2.5?vG.x:vG.y));gA*=.35+.85*smoothstep(.08,.16,sc)*(1.-smoothstep(.62,.70,sc));}
- gA*=mix(.5,1.,vCl.a);gA=mix(gA,vec3(.030,.026,.025)*(.5+gD.r),vF.x);gA=iceCol(gA,vF.w,vOP);diffuseColor.rgb=gA;`)
-     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(vPm.x+(gD.r-.5)*.25,.95,vF.x),.05,1.);roughnessFactor=mix(roughnessFactor,.14,vF.w);').replace('#include <metalnessmap_fragment>','float metalnessFactor=gMt*(1.-vF.x)*(1.-vF.w)*(1.-gD.g*.4);')
-     .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vCl.a*vCl.a;reflectedLight.indirectSpecular*=vCl.a*vCl.a;')
-     .replace('#include <opaque_fragment>',`{float gR=pow(clamp(1.-dot(normal,normalize(vViewPosition)),0.,1.),2.5);float bl=vPm.w>0.&&vPm.w<1.5?.12+.88*step(.35,sin(uTime*11.+vPm.w*6.2832)):1.;float ch=vPm.w>3.5?.12+vF.z*2.6:1.;outgoingLight+=vCl.rgb*vPm.z*bl*ch*vG.z*(1.-vF.w*.8);
- float em=smoothstep(.60,.78,gD.r+.05*sin(uTime*2.3+vOP.x*1.7+vOP.z*1.3))*vG.w*vG.w;outgoingLight+=vec3(1.15,.24,.03)*em*(.55+.45*gD.r);outgoingLight+=vec3(1.,.8,.55)*vF.y*(.08+gR*.6)+vec3(.35,.6,.9)*vF.w*gR*.7;}\n#include <opaque_fragment>`)});rm.customProgramCacheKey=()=>'guardR';
-  const rd=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});rd.onBeforeCompile=s=>{s.uniforms.tB=uB;s.vertexShader=s.vertexShader.replace('#include <common>',rv).replace('#include <begin_vertex>','vec3 transformed=(gBone(bI)*vec4(position,1.)).xyz;')};rd.customProgramCacheKey=()=>'guardRD';
+  const {rm,rd}=machineMaterial(uB,sun);
   const mesh=(g,m,d,cast=true)=>{const o=new T.Mesh(g,m);o.customDepthMaterial=d;o.castShadow=cast;o.receiveShadow=true;o.frustumCulled=false;o.visible=false;scene.add(o);return o};
   K.sk=skel(UT);K.uHi=mesh(buildUnit(K.sk,0),pm,pd,false);K.uLo=mesh(buildUnit(K.sk,1),pm,pd);K.uLo.onBeforeShadow=()=>{K.uLo.geometry.instanceCount=K.nAll};K.uLo.onAfterShadow=()=>{K.uLo.geometry.instanceCount=K.nLo};K.nAll=K.nLo=0;
   K.car=mesh(carGeo(),rm,rd);K.tank=mesh(tankGeo(),rm,rd);K.heli=mesh(heliGeo(),rm,rd);K.drone=mesh(droneGeo(),rm,rd,false);K.robot=mesh(robotGeo(),rm,rd);K.rigs=[K.car,K.drone,K.heli,K.tank,K.robot];
@@ -65,7 +69,6 @@ function kit(scene,tex){const data=new Float32Array(TW*NR*4),tB=new T.DataTextur
   return K}
 
 const SKIN=['#c98d6b','#8a5638','#e0ad8c','#5b3a28','#b57a55','#d39b78'];
-const NOW={tp:0};
 // poses of the guards
 const AIMP=mkP({hy:-.06,hp:.04,hw:-.62,sp:.05,sw:-.12,np:.02,R:[-.055,-.03,.20],L:[-.1,-.1,.4],re:.55,le:.2,rt:[0,0,1],lt:[0,0,1],wd:.05,spl:.40,gl:1}),
  LOWP=mkP({hy:-.05,hp:.08,hw:-.45,sp:.12,np:.05,R:[-.02,-.24,.22],L:[-.1,-.2,.3],re:.35,le:.25,rt:[-.45,.55,.7],lt:[-.4,.6,.6],wd:.04,spl:.30,gl:1}),
@@ -78,8 +81,110 @@ const TMP=new Float64Array(PN),Vt=new T.Vector3(),Vn=new T.Vector3(),Va=new T.Ve
 const TYPE={unit:{hp:20,r:.55,cy:.95},car:{hp:60,r:1.7,cy:.75},drone:{hp:30,r:.75,cy:0},heli:{hp:150,r:2.6,cy:0},tank:{hp:260,r:2.5,cy:1.3},robot:{hp:1800,r:3.2,cy:7}};
 const WANT={car:[0,2,4,4,4,4],drone:[0,0,4,5,5,6],heli:[0,0,0,1,1,1],tank:[0,0,0,0,2,3],robot:[0,0,0,0,0,1]},BACK={car:9,drone:6,heli:22,tank:16,robot:50};
 
+
+// ================================================================== moving bodies, shared by guards and townspeople
+/** Pose, planted feet and ragdoll for one skeleton. Bone matrices of body f go to row f.row of `data`; f.fat widens, f.tall scales. */
+const floorIn=(B,x,z,y)=>{let g=0;for(let i=0;i<B.length;i++){const b=B[i];if(x>=b.x0&&x<=b.x1&&z>=b.z0&&z<=b.z1&&b.y1<=y+.7&&b.y1>g)g=b.y1}return g};
+export const CLK={t:0};
+export function createBodies(data,SKU,UT,RSP,H){
+  // --------------------------------------------------------------- body: pose, feet, ragdoll (shared with the street gang)
+  function solve(f,dt){const sk=SKU,o=UT,p=f.cur,J=f.J,D=f.D,Q=f.Hn,B=sk.J,k=sk.arm/.54,ll=sk.leg;
+    const dir=(b,m,c,h)=>{D[b*3]=m[c*3];D[b*3+1]=m[c*3+1];D[b*3+2]=m[c*3+2];Q[b*3]=m[h*3];Q[b*3+1]=m[h*3+1];Q[b*3+2]=m[h*3+2]};
+    eul(M0,f.yaw,p[iTP],p[iTR]);
+    const sp=hyp(f.vel.x,f.vel.z),mv=cl(sp/1.4),bob=(f.air||p[iFF]>.5)?0:(-.012-.016*cl(sp/4))*mv*(1+cos(f.ph*4*PI+(sp>2.8?1.2:0)));
+    const breathe=sin(CLK.t*2.1+f.seed)*.5+.5,swayP=0;
+    // pelvis
+    let hx=p[iHX]+swayP*.014,hy=p[iHY]+bob-f.s3,hz=p[iHZ];const base=sk.hip+.04-.014;
+    
+    let px=f.pos.x+(-hx*M0[0]+hz*M0[6]),py=f.pos.y+base+hy,pz=f.pos.z+(-hx*M0[2]+hz*M0[8]);
+    const runL=cl((sp-2)/2.5),fw=(f.vel.x*sin(f.yaw)+f.vel.z*cos(f.yaw))/(sp+.01)*cl(sp/2),st=sin(f.ph*2*PI)*mv;
+    eul(MA,p[iHW]+st*.10*runL+f.s1*.35,p[iHP]+runL*.10*fw+f.s0*.35,p[iHR]+f.s2*.35);mul(MP,M0,MA);
+    // legs first: if a foot is out of reach the pelvis comes down
+    const ff=p[iFF];
+    if(ff<.5){let drop=0;for(let i=0;i<2;i++){const q=f.ft[i],s=i?-1:1;if(i==0&&p[iKW]>.3)continue;const ax=px+(-(s*o.hipX)*MP[0]+(-.04)*MP[3]),ay=py+(-(s*o.hipX)*MP[1]+(-.04)*MP[4]),az=pz+(-(s*o.hipX)*MP[2]+(-.04)*MP[5]),dx=ax-q.x,dz=az-q.z,h2=dx*dx+dz*dz,L2=ll*ll*.992;const lift=min(.10,.05+sp*.03),mh=h2<L2?Math.sqrt(L2-h2):.3;drop=max(drop,ay-(q.y+sk.an+lift+mh))}py-=drop}
+    J[(0)*3]=px;J[(0)*3+1]=py;J[(0)*3+2]=pz;dir(0,MP,1,2);
+    const bo=(b,a,m)=>{const x=B[b*3]-B[a*3],y=B[b*3+1]-B[a*3+1],z=B[b*3+2]-B[a*3+2];for(let k=0;k<3;k++)J[b*3+k]=J[a*3+k]+m[k]*x+m[k+3]*y+m[k+6]*z};
+    bo(1,0,MP);eul(MA,p[iSW]*.4-st*.07*runL+f.s1*.3,p[iSP]*.45+f.s0*.3,p[iSR]*.4+f.s2*.3);mul(MS,MP,MA);dir(1,MS,1,2);bo(2,1,MS);
+    eul(MA,p[iSW]*.6-st*.16*mv+f.s1*.45,p[iSP]*.55+f.s0*.45-breathe*.018,p[iSR]*.6+f.s2*.45);mul(MC,MS,MA);dir(2,MC,1,2);bo(3,2,MC);
+    // head keeps level and looks at the player, recoil on top
+    eul(MA,f.look+p[iNW]+f.s1*1.2,p[iNP]+f.s0*1.1+(f.lookP||0),p[iNR]+f.s2*1.1);mul(MH,M0,MA);if(ff>.5)for(let i=0;i<9;i++)MH[i]=MC[i]*.7+MH[i]*.3;for(let i=0;i<9;i++)MT[i]=MH[i]+MC[i];frame(MT,0,MT[3],MT[4],MT[5],MT[6],MT[7],MT[8]);dir(3,MT,1,2);bo(4,3,MT);dir(4,MH,1,2);
+    // arms
+    const swA=p[iARM]*mv*lerp(.16,.30,runL);
+    for(let i=0;i<2;i++){const s=i?-1:1,g=i?iL:iR;let ox=p[g]*k,oy=p[g+1]*k+breathe*.006,oz=p[g+2]*k+(i?1:-1)*st*swA*-1;oy+=p[iARM]*(runL*.24+abs(oz)*.12)*mv*k;oz+=p[iARM]*runL*.12;
+      const sh=5+i,rl=hyp(ox,oy,oz)||1,sx=B[sh*3]+(s*.0)-B[6],up=cl(oy/rl)*.045+.0,fwd=cl(oz/rl,-1,1)*.05;
+      const bx=sx+s*cl(-ox/rl)*.03*1,by=B[sh*3+1]-B[7]+up,bz=B[sh*3+2]-B[8]+fwd;const ax=J[6]+MC[0]*bx+MC[3]*by+MC[6]*bz,ay=J[7]+MC[1]*bx+MC[4]*by+MC[7]*bz,az=J[8]+MC[2]*bx+MC[5]*by+MC[8]*bz;J[(sh)*3]=ax;J[(sh)*3+1]=ay;J[(sh)*3+2]=az;
+      let tx=ax+(-(s*ox)*MC[0]+oy*MC[3]+oz*MC[6]),ty=ay+(-(s*ox)*MC[1]+oy*MC[4]+oz*MC[7]),tz=az+(-(s*ox)*MC[2]+oy*MC[5]+oz*MC[8]);
+      const rq=i?iLT:iRT;let hx=(-(s*p[rq])*MC[0]+(p[rq+1])*MC[3]+(p[rq+2])*MC[6]),hy=(-(s*p[rq])*MC[1]+(p[rq+1])*MC[4]+(p[rq+2])*MC[7]),hz=(-(s*p[rq])*MC[2]+(p[rq+1])*MC[5]+(p[rq+2])*MC[8]);
+      if(i==0&&f.gun>.01){const l=hyp(f.ax,f.ay,f.az)||1;hx=lerp(hx,f.ax/l,f.gun);hy=lerp(hy,f.ay/l,f.gun);hz=lerp(hz,f.az/l,f.gun)}
+      if(i==1&&p[iGL]>.01){const h=9*3,l=hyp(Q[h],Q[h+1],Q[h+2])||1,g=p[iGL],q=-.27;const gx=J[h]+D[h]*.0-Q[h]/l*q,gy=J[h+1]-Q[h+1]/l*q,gz=J[h+2]-Q[h+2]/l*q;tx=lerp(tx,gx,g);ty=lerp(ty,gy,g);tz=lerp(tz,gz,g);hx=lerp(hx,Q[h],g);hy=lerp(hy,Q[h+1],g);hz=lerp(hz,Q[h+2],g)}
+      const e=p[i?iLE:iRE],pox=s*lerp(.32,1.05,e),poy=lerp(-1,.02,e),poz=lerp(-.55,-.35,e),qx=(-pox*MC[0]+poy*MC[3]+poz*MC[6]),qy=(-pox*MC[1]+poy*MC[4]+poz*MC[7]),qz=(-pox*MC[2]+poy*MC[5]+poz*MC[8]);
+      (IA[0]=ax,IA[1]=ay,IA[2]=az,IA[3]=tx,IA[4]=ty,IA[5]=tz,IA[6]=o.ua,IA[7]=o.fa,IA[8]=qx,IA[9]=qy,IA[10]=qz,ikA());(IA[8]=-qx,IA[9]=-qy,IA[10]=-qz,limb3(f,5+i,7+i,9+i));
+      // hand follows the forearm, thumb side as asked; the forearm takes half the twist
+      const fa=(7+i)*3,ha=(9+i)*3;let dx=D[fa],dy=D[fa+1],dz=D[fa+2];let d=hx*dx+hy*dy+hz*dz;if(i==0&&true||p[iGL]>.5){dx-=hx*d*.75;dy-=hy*d*.75;dz-=hz*d*.75;D[ha]=dx;D[ha+1]=dy;D[ha+2]=dz;d=(hx*dx+hy*dy+hz*dz)/(dx*dx+dy*dy+dz*dz+1e-6);Q[ha]=hx;Q[ha+1]=hy;Q[ha+2]=hz;const l=hyp(hx,hy,hz)||1;d=(D[ha]*hx+D[ha+1]*hy+D[ha+2]*hz)/(l*l);D[ha]-=hx*d;D[ha+1]-=hy*d;D[ha+2]-=hz*d}else{D[ha]=dx;D[ha+1]=dy;D[ha+2]=dz;Q[ha]=hx-dx*d;Q[ha+1]=hy-dy*d;Q[ha+2]=hz-dz*d}
+      const l1=hyp(qx,qy,qz)||1,l2=hyp(hx,hy,hz)||1;Q[fa]=-qx/l1*.55+hx/l2*.45;Q[fa+1]=-qy/l1*.55+hy/l2*.45;Q[fa+2]=-qz/l1*.55+hz/l2*.45}
+    // legs
+    for(let i=0;i<2;i++){const s=i?-1:1,q=f.ft[i];const ax=px+(-(s*o.hipX)*MP[0]+(-.04)*MP[3]),ay=py+(-(s*o.hipX)*MP[1]+(-.04)*MP[4]),az=pz+(-(s*o.hipX)*MP[2]+(-.04)*MP[5]);J[(11+i)*3]=ax;J[(11+i)*3+1]=ay;J[(11+i)*3+2]=az;
+      const fy=q.yaw,fsx=sin(fy),fcz=cos(fy);let pit=q.pit,tx=q.x,ty=q.y+sk.an,tz=q.z;
+      if(!q.on){const d=hyp(ax-tx,ay-ty,az-tz),ov=d-ll*.985;q.heel=damp(q.heel,cl(ov*7,0,.85),22,dt)}else q.heel=damp(q.heel,0,16,dt);
+      pit+=q.heel;if(pit>0&&!q.on){const c=1-cos(pit);tx+=fsx*.13*c;tz+=fcz*.13*c;ty+=sin(pit)*.14}
+      let fx=fsx*cos(pit),fyv=-sin(pit),fz=fcz*cos(pit);
+      if(ff>.01){const kick=sin(CLK.t*7+f.seed+i*2.6)*.10,lx=s*.15,ly=-ll*(i?.80:.70),lz=(i?.10:.26)+kick;const vx=px+(-lx*MP[0]+ly*MP[3]+lz*MP[6]),vy=py+(-lx*MP[1]+ly*MP[4]+lz*MP[7]),vz=pz+(-lx*MP[2]+ly*MP[5]+lz*MP[8]);tx=lerp(tx,vx,ff);ty=lerp(ty,max(vy,f.pos.y-2),ff);tz=lerp(tz,vz,ff);fx=lerp(fx,MP[6]*.6-MP[3]*.6,ff);fyv=lerp(fyv,MP[7]*.6-MP[4]*.6,ff);fz=lerp(fz,MP[8]*.6-MP[5]*.6,ff)}
+      if(i==0&&p[iKW]>.01){const w=smooth(0,1,p[iKW]),kx=o.hipX*.3+p[iKF],vx=f.pos.x+(-kx*M0[0]+(p[iKF+2])*M0[6]),vz=f.pos.z+(-kx*M0[2]+(p[iKF+2])*M0[8]),vy=f.pos.y+p[iKF+1];tx=lerp(tx,vx,w);ty=lerp(ty,vy,w);tz=lerp(tz,vz,w);const e=smooth(.35,.8,p[iKF+2]);fx=lerp(fx,M0[6]*(1-e*.85),w);fyv=lerp(fyv,lerp(-.35,1,e),w);fz=lerp(fz,M0[8]*(1-e*.85),w)}
+      const pf=lerp(1,.35,ff),kx=fsx*pf+MP[6]*.8+s*-cos(f.yaw)*.12,ky=.05+MP[7]*.8*ff,kz=fcz*pf+MP[8]*.8+s*sin(f.yaw)*.12;(IA[0]=ax,IA[1]=ay,IA[2]=az,IA[3]=tx,IA[4]=ty,IA[5]=tz,IA[6]=o.thigh,IA[7]=o.shin,IA[8]=kx,IA[9]=ky,IA[10]=kz,ikA());(IA[8]=kx,IA[9]=ky,IA[10]=kz,limb3(f,11+i,13+i,15+i));
+      const b=(15+i)*3,h=(13+i)*3;D[b]=fx;D[b+1]=fyv;D[b+2]=fz;Q[b]=-D[h]*.35;Q[b+1]=-D[h+1]*.35+.8*(1-ff*.8);Q[b+2]=-D[h+2]*.35;if(i==0&&p[iKW]>.4){Q[b]=-D[h]-M0[6]*.0;Q[b+1]=-D[h+1]+.2;Q[b+2]=-D[h+2]}}
+    if(f.bl>0){f.bl=max(0,f.bl-dt/f.blDur);const w=f.bl*f.bl*(3-2*f.bl);for(let i=0;i<NB*3;i++){J[i]=lerp(J[i],f.J0[i],w);D[i]=lerp(D[i],f.D0[i],w);Q[i]=lerp(Q[i],f.H0[i],w)}}}
+  function limb3(f,a,b,c){const ax=IA[0],ay=IA[1],az=IA[2],hx=IA[8],hy=IA[9],hz=IA[10];const J=f.J,D=f.D,Q=f.Hn;J[b*3]=EP[0];J[b*3+1]=EP[1];J[b*3+2]=EP[2];J[c*3]=WP[0];J[c*3+1]=WP[1];J[c*3+2]=WP[2];D[a*3]=EP[0]-ax;D[a*3+1]=EP[1]-ay;D[a*3+2]=EP[2]-az;D[b*3]=WP[0]-EP[0];D[b*3+1]=WP[1]-EP[1];D[b*3+2]=WP[2]-EP[2];const l=1/(hyp(D[b*3],D[b*3+1],D[b*3+2])||1);D[b*3]*=l;D[b*3+1]*=l;D[b*3+2]*=l;Q[a*3]=Q[b*3]=hx;Q[a*3+1]=Q[b*3+1]=hy;Q[a*3+2]=Q[b*3+2]=hz}
+  const MW=new Float64Array(9);
+  function write(f){const F=SKU.F,B=SKU.J,d=data,J=f.J;let o=f.row*TW*4;for(let b=0;b<NB;b++){frameA(MW,f.D,f.Hn,b*3);const w=f.fat||1;if(w!==1)for(let k=0;k<3;k++){MW[k]*=b===4?1+(w-1)*.3:w;MW[k+6]*=b===4?1+(w-1)*.3:w}const g=b*9,bx=B[b*3],by=B[b*3+1],bz=B[b*3+2];
+    for(let r=0;r<3;r++){const x=MW[r]*F[g]+MW[r+3]*F[g+3]+MW[r+6]*F[g+6],y=MW[r]*F[g+1]+MW[r+3]*F[g+4]+MW[r+6]*F[g+7],z=MW[r]*F[g+2]+MW[r+3]*F[g+5]+MW[r+6]*F[g+8];d[o++]=x;d[o++]=y;d[o++]=z;d[o++]=J[b*3+r]-(x*bx+y*by+z*bz)-(r==1?f.sink:0)}}
+    const T1=f.tall||1;if(T1!==1){const o0=f.row*TW*4,X=f.J[0],Z=f.J[2],Y=f.lie?f.J[1]:f.pos.y;for(let i=0;i<NB*3;i++){const q=o0+i*4,c=i%3===0?X:i%3===1?Y:Z;d[q]*=T1;d[q+1]*=T1;d[q+2]*=T1;d[q+3]=c+(d[q+3]-c)*T1}}}
+
+  function gait(f,dt){const o=UT,p=f.cur,sp=hyp(f.vel.x,f.vel.z),run=cl((sp-2)/1.6),cad=(sp<.2?1.25:lerp(.95,1.95,cl(sp/4.6)))*(.86/SKU.leg)*(f.state=='stag'||f.state=='hit'?1.35:1),sf=lerp(.42,.64,run),Ts=sf/cad,Tg=(1-sf)/cad;
+    const fx=sin(f.yaw),fz=cos(f.yaw),rx=-fz,rz=fx,calm=1-cl(sp/2.2);let far=0;
+    const home=(i)=>{const s=i?-1:1,lat=s*(o.hipX+p[iWD]*(1-run*.8)),fo=(i?1:-1)*p[iSPL]*.5*lerp(.35,1,calm);HX=f.pos.x+rx*lat+fx*(fo+p[iHZ]*.35);HZ=f.pos.z+rz*lat+fz*(fo+p[iHZ]*.35)};let HX=0,HZ=0;
+    for(let i=0;i<2;i++){home(i);const q=f.ft[i];if(!q.on)far=max(far,hyp(q.x-HX,q.z-HZ))}
+    const go=sp>.12||far>.13||f.ft[0].on||f.ft[1].on;if(!go)return;const kick=p[iKW]>.2;
+    f.ph=(f.ph+dt*cad)%1;
+    for(let i=0;i<2;i++){const q=f.ft[i];if(kick&&i==0){home(0);q.x=HX;q.z=HZ;q.on=false;continue}const a=(f.ph+(i?.5:0))%1,sw=a<sf;home(i);const s=i?-1:1,ty=f.yaw-s*(.10+.42*calm*(i?0:1)*cl(p[iSPL]*3))*(1-run);
+      if(sw&&!q.on&&(sp>.12||hyp(q.x-HX,q.z-HZ)>.05)&&!(a>.25)){q.on=true;q.sx=q.x;q.sz=q.z;q.sy=q.y;q.y0=q.yaw}
+      if(q.on){const t=cl(a/sf);const e=t*t*(3-2*t),lead=(1-t)*Ts*.0+Tg*.5,tx=HX+f.vel.x*(lead+(1-t)*Ts),tz=HZ+f.vel.z*(lead+(1-t)*Ts);q.x=lerp(q.sx,tx,e);q.z=lerp(q.sz,tz,e);q.yaw=q.y0+angd(q.y0,ty)*e;const g=f.gy;q.y=lerp(q.sy,g,e)+sin(PI*t)*(.045+.035*min(sp,2)+.10*run);const fwd=(f.vel.x*fx+f.vel.z*fz)/(sp+.3);q.pit=(t<.55?sin(PI*t/.55)*lerp(.35,1.0,run):-sin(PI*(t-.55)/.45)*.28)*cl(fwd*sp);if(!sw||t>=.999){q.on=false;q.y=g;q.pit=0;if(sp>3)f.stepFx=1}}
+      else if(hyp(q.x-HX,q.z-HZ)>1.1){q.x=HX;q.z=HZ;q.y=f.gy}}}
+  function footSnap(f){const o=UT;for(let i=0;i<2;i++){const s=i?-1:1,q=f.ft[i];q.x=f.pos.x-cos(f.yaw)*s*(o.hipX+.05)+sin(f.yaw)*(i?.14:-.14);q.z=f.pos.z+sin(f.yaw)*s*(o.hipX+.05)+cos(f.yaw)*(i?.14:-.14);q.y=f.gy;q.on=false;q.yaw=f.yaw;q.heel=0;q.pit=0}}
+
+  function ragStart(f,vx,vy,vz,tw=0){const J=f.J,x=f.x,px=f.px,sk=SKU;f.air=false;f.rt=0;f.still=0;f.asleep=false;f.touch=false;f.bl=0;
+    for(let i=0;i<RN;i++){const b=RMAP[i];if(b>=0)for(let k=0;k<3;k++)x[i*3+k]=J[b*3+k]}for(let i=0;i<2;i++)for(let k=0;k<3;k++)x[(6+i)*3+k]=J[(15+i)*3+k]+f.D[(15+i)*3+k]*.16;for(let k=0;k<3;k++)x[45+k]=J[12+k]+f.D[12+k]*.11*sk.hs;
+    const h=1/60,cy=J[1];for(let i=0;i<RN;i++){const up=cl((x[i*3+1]-f.pos.y)/1.5,0,1.2),w=lerp(.45,1.1,up);px[i*3]=x[i*3]-(vx*w+tw*(x[i*3+2]-J[2]))*h;px[i*3+1]=x[i*3+1]-vy*h;px[i*3+2]=x[i*3+2]-(vz*w-tw*(x[i*3]-J[0]))*h;const e=i>=2&&i<=7||i>=10&&i<=13?1.6:.3;for(let k=0;k<3;k++)px[i*3+k]+=rr(-e,e)*h}}
+  function ragStep(f,h){const x=f.x,q=f.px,sp=RSP,o=UT,g=o.gT>1.2?1.3:1,old=f.rt>3?.93:.992;let mxv=0;
+    for(let i=0;i<RN*3;i+=3){for(let k=0;k<3;k++){let v=(x[i+k]-q[i+k])*old;v=cl(v,-.30,.30);if(k!=1||f.touch)mxv=max(mxv,abs(v));q[i+k]=x[i+k];x[i+k]+=v}x[i+1]-=9.8*1.25*h*h}
+    f.touch=false;
+    for(let it=0;it<7;it++){
+      for(let c=0;c<sp.c.length;c++){const e=sp.c[c],a=e[0]*3,b=e[1]*3;let dx=x[b]-x[a],dy=x[b+1]-x[a+1],dz=x[b+2]-x[a+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-4;if(e[3]&&d>=e[2])continue;const m=(d-e[2])/d*.5*e[4];dx*=m;dy*=m;dz*=m;x[a]+=dx;x[a+1]+=dy;x[a+2]+=dz;x[b]-=dx;x[b+1]-=dy;x[b+2]-=dz}
+      // knees and elbows bend one way only
+      {const lx=x[3]-x[0]+x[27]-x[24],ly=x[4]-x[1]+x[28]-x[25],lz=x[5]-x[2]+x[29]-x[26],ux=x[24]+x[27]-x[0]-x[3],uy=x[25]+x[28]-x[1]-x[4],uz=x[26]+x[29]-x[2]-x[5];let Fx=ly*uz-lz*uy,Fy=lz*ux-lx*uz,Fz=lx*uy-ly*ux;const l=1/(hyp(Fx,Fy,Fz)||1);Fx*=l;Fy*=l;Fz*=l;
+        for(let s=0;s<2;s++){const a=s*3,b=(2+s)*3,c=(4+s)*3;let d=(x[b]-(x[a]+x[c])*.5)*Fx+(x[b+1]-(x[a+1]+x[c+1])*.5)*Fy+(x[b+2]-(x[a+2]+x[c+2])*.5)*Fz;if(d<.015){d=(.015-d)*.35;x[b]+=Fx*d;x[b+1]+=Fy*d;x[b+2]+=Fz*d;x[a]-=Fx*d*.5;x[a+1]-=Fy*d*.5;x[a+2]-=Fz*d*.5;x[c]-=Fx*d*.5;x[c+1]-=Fy*d*.5;x[c+2]-=Fz*d*.5}
+          d=(x[b]-x[a])*Fx+(x[b+1]-x[a+1])*Fy+(x[b+2]-x[a+2])*Fz;if(d<-.12){d=(-.12-d)*.4;x[b]+=Fx*d;x[b+1]+=Fy*d;x[b+2]+=Fz*d;x[a]-=Fx*d*.5;x[a+1]-=Fy*d*.5;x[a+2]-=Fz*d*.5}
+          const e=(8+s)*3,m=(10+s)*3,w=(12+s)*3;d=(x[m]-(x[e]+x[w])*.5)*Fx+(x[m+1]-(x[e+1]+x[w+1])*.5)*Fy+(x[m+2]-(x[e+2]+x[w+2])*.5)*Fz;if(d>-.01){d=(d+.01)*.3;x[m]-=Fx*d;x[m+1]-=Fy*d;x[m+2]-=Fz*d;x[w]+=Fx*d*.6;x[w+1]+=Fy*d*.6;x[w+2]+=Fz*d*.6}}}
+      for(let i=0;i<RN;i++){const a=i*3,r=RR[i]*g;
+        if(it>2){for(let k=0;k<f.bx.length;k++){const b=f.bx[k];if(x[a+1]>b.y1-.02||x[a+1]<b.y0||x[a]<b.x0-r||x[a]>b.x1+r||x[a+2]<b.z0-r||x[a+2]>b.z1+r)continue;if(b.y1-x[a+1]<.45&&q[a+1]>b.y1-.12)continue;const l=x[a]-b.x0+r,R=b.x1+r-x[a],n=x[a+2]-b.z0+r,s=b.z1+r-x[a+2],m=min(l,R,n,s);if(m==l)x[a]-=l;else if(m==R)x[a]+=R;else if(m==n)x[a+2]-=n;else x[a+2]+=s}
+          const fl=floorIn(f.bx,x[a],x[a+2],max(x[a+1],q[a+1]))+r;if(x[a+1]<fl){x[a+1]=fl;f.touch=true;if(it==6){const fr=i<2||i==8||i==9?.55:.42;q[a]=lerp(x[a],q[a],fr);q[a+2]=lerp(x[a+2],q[a+2],fr);if(f.fx<=0&&q[a+1]-fl>.045&&(i<2||i==8||i==9||i==15)){f.fx=.3;H.dust(Vt.set(x[a],fl-r+.05,x[a+2]),6);H.sfx('thud',.8,f.pos)}q[a+1]=lerp(x[a+1],q[a+1],-.02)}}}}}
+    return mxv/h}
+  function ragPose(f){const x=f.x,J=f.J,D=f.D,Q=f.Hn,sk=SKU,B=sk.J;
+    const fr=(m,a,b,ux,uy,uz)=>{const lx=x[b*3]-x[a*3],ly=x[b*3+1]-x[a*3+1],lz=x[b*3+2]-x[a*3+2];frame(m,0,ux,uy,uz,ly*uz-lz*uy,lz*ux-lx*uz,lx*uy-ly*ux)};
+    const hx=(x[0]+x[3])*.5,hy=(x[1]+x[4])*.5,hz=(x[2]+x[5])*.5,sx=(x[24]+x[27])*.5,sy=(x[25]+x[28])*.5,sz=(x[26]+x[29])*.5,ux=sx-hx,uy=sy-hy,uz=sz-hz;fr(MP,0,1,ux,uy,uz);fr(MC,8,9,ux,uy,uz);
+    const put=(b,m)=>{D[b*3]=m[3];D[b*3+1]=m[4];D[b*3+2]=m[5];Q[b*3]=m[6];Q[b*3+1]=m[7];Q[b*3+2]=m[8]},off=(b,ox,oy,oz,m,y,z)=>{J[b*3]=ox+m[3]*y+m[6]*z;J[b*3+1]=oy+m[4]*y+m[7]*z;J[b*3+2]=oz+m[5]*y+m[8]*z};
+    put(0,MP);off(0,hx,hy,hz,MP,.04,0);for(let i=0;i<9;i++)MS[i]=MP[i]+MC[i];frame(MS,0,MS[3],MS[4],MS[5],MS[6],MS[7],MS[8]);put(1,MS);off(1,hx,hy,hz,MP,.13,-.005);put(2,MC);off(2,sx,sy,sz,MC,B[7]-sk.shY,0);off(3,sx,sy,sz,MC,B[10]-sk.shY,-.004);
+    let dx=x[45]-J[9],dy=x[46]-J[10],dz=x[47]-J[11];frame(MH,0,dx,dy,dz,MC[6],MC[7],MC[8]);for(let i=0;i<9;i++)MT[i]=MH[i]+MC[i];frame(MT,0,MT[3],MT[4],MT[5],MT[6],MT[7],MT[8]);put(3,MT);put(4,MH);off(4,J[9],J[10],J[11],MT,B[13]-B[10],.017);
+    for(let s=0;s<2;s++){const limb=(a,b,c,ba,bb,bc,m,sg)=>{const ax=x[a*3],ay=x[a*3+1],az=x[a*3+2],ex=x[b*3],ey=x[b*3+1],ez=x[b*3+2],cx=x[c*3],cy=x[c*3+1],cz=x[c*3+2];J[ba*3]=ax;J[ba*3+1]=ay;J[ba*3+2]=az;J[bb*3]=ex;J[bb*3+1]=ey;J[bb*3+2]=ez;J[bc*3]=cx;J[bc*3+1]=cy;J[bc*3+2]=cz;
+        D[ba*3]=ex-ax;D[ba*3+1]=ey-ay;D[ba*3+2]=ez-az;D[bb*3]=cx-ex;D[bb*3+1]=cy-ey;D[bb*3+2]=cz-ez;const hx=(ex-(ax+cx)*.5)*sg*6+m[6]*.35,hy=(ey-(ay+cy)*.5)*sg*6+m[7]*.35,hz=(ez-(az+cz)*.5)*sg*6+m[8]*.35;Q[ba*3]=Q[bb*3]=hx;Q[ba*3+1]=Q[bb*3+1]=hy;Q[ba*3+2]=Q[bb*3+2]=hz};
+      limb(2*0+s,2+s,4+s,11+s,13+s,15+s,MP,1);limb(8+s,10+s,12+s,5+s,7+s,9+s,MC,-1);const h=(9+s)*3,fa=(7+s)*3;for(let k=0;k<3;k++){D[h+k]=D[fa+k];Q[h+k]=Q[fa+k]}const a=(15+s)*3;for(let k=0;k<3;k++){D[a+k]=x[(6+s)*3+k]-x[(4+s)*3+k]+(k==1?.03:0);Q[a+k]=-D[(13+s)*3+k]}}
+    f.pos.set(hx,f.gy,hz)}
+
+
+
+  return{solve,write,gait,footSnap,ragStart,ragStep,ragPose}}
+
 export function createArmy(scene,city,hooks={}){
-  const H={hurt:noop,sfx:noop,spark:noop,dust:noop,boom:noop,down:noop,tracer:noop,...hooks},K=kit(scene,hooks.tex),data=K.data,SKU=K.sk,RSP=ragSpec(SKU),list=[],bodies=[];let time=0,level=0,S0=null;
+  const H={hurt:noop,sfx:noop,spark:noop,dust:noop,boom:noop,down:noop,tracer:noop,...hooks},K=kit(scene,hooks.tex,city.sunPatch),data=K.data,SKU=K.sk,RSP=ragSpec(SKU),list=[],bodies=[];let time=0,level=0,S0=null;
   const near={car:1e9,heli:1e9,robot:1e9,drone:1e9};
   const flag=(e,i,v)=>{data[(e.row*TW+PAR+9)*4+i]=v},flag2=(e,i,v)=>{data[(e.row*TW+PAR+10)*4+i]=v};
   // --------------------------------------------------------------- pools
@@ -136,7 +241,6 @@ export function createArmy(scene,city,hooks={}){
   function pieces(p,n,sp,size,ice,vx=0,vy=0,vz=0,gy=0){for(let i=0;i<n;i++){const j=shi=(shi+1)%SHN,s=SH[j];s.on=true;s.p.set(p.x+rr(-1,1)*size*2,p.y+rr(-1,1)*size*2,p.z+rr(-1,1)*size*2);s.v.set(rr(-sp,sp)+vx*.5,rr(.1,1)*sp+vy*.5,rr(-sp,sp)+vz*.5);s.w.set(rr(-9,9),rr(-9,9),rr(-9,9));s.q.set(rr(-1,1),rr(-1,1),rr(-1,1),rr(-1,1)).normalize();s.s=size*rr(.45,1.35);s.t=0;s.life=rr(2.2,3.6);s.g=gy;K.sh.setColorAt(j,ice?ICEC:SCRAP[i%3])}K.sh.instanceColor.needsUpdate=true}
   function loose(dt){shLive=0;for(let i=0;i<SHN;i++){const s=SH[i];if(!s.on){Mx.makeScale(0,0,0);K.sh.setMatrixAt(i,Mx);continue}shLive=i+1;s.t+=dt;if(s.t>s.life){s.on=false;continue}s.v.y-=14*dt;s.p.addScaledVector(s.v,dt);if(s.p.y<s.g+s.s*.3){s.p.y=s.g+s.s*.3;s.v.y=abs(s.v.y)*.3;s.v.x*=.6;s.v.z*=.6;s.w.multiplyScalar(.5)}spin(s.q,s.w,dt);const k=s.s*(1-smooth(s.life-.6,s.life,s.t));Mx.compose(s.p,s.q,Sx.set(k,k,k));K.sh.setMatrixAt(i,Mx)}K.sh.count=shLive;K.sh.visible=shLive>0;if(shLive)K.sh.instanceMatrix.needsUpdate=true}
   function spin(q,w,dt){const h=dt*.5,x=w.x*h,y=w.y*h,z=w.z*h,a=q.x,b=q.y,c=q.z,d=q.w;q.x+=x*d+y*c-z*b;q.y+=y*d+z*a-x*c;q.z+=z*d+x*b-y*a;q.w-=x*a+y*b+z*c;q.normalize()}
-  const floorIn=(B,x,z,y)=>{let g=0;for(let i=0;i<B.length;i++){const b=B[i];if(x>=b.x0&&x<=b.x1&&z>=b.z0&&z<=b.z1&&b.y1<=y+.7&&b.y1>g)g=b.y1}return g};
   // write one rigid part: rotation R, position of its pivot
   function part(e,b,R,x,y,z,pv){const p=pv[b]||pv[0];let o=(e.row*TW+b*3)*4;for(let r=0;r<3;r++){data[o++]=R[r];data[o++]=R[r+3];data[o++]=R[r+6];data[o++]=(r?r===1?y-e.sink:z:x)-(R[r]*p[0]+R[r+3]*p[1]+R[r+6]*p[2])}}
   const sub=(B,p,q,R,i)=>B+R[i]*p[0]+R[i+3]*p[1]+R[i+6]*p[2];
@@ -144,99 +248,7 @@ export function createArmy(scene,city,hooks={}){
     const p=pv[b],x=e.pos.x+B[0]*p[0]+B[3]*p[1]+B[6]*p[2],y=e.pos.y+B[1]*p[0]+B[4]*p[1]+B[7]*p[2],z=e.pos.z+B[2]*p[0]+B[5]*p[1]+B[8]*p[2];part(e,b,L?mul(R,B,L):B,x,y,z,pv)}
   const LR=new Float64Array(9),WR=new Float64Array(9),QM=(m,q)=>{const x=q.x,y=q.y,z=q.z,w=q.w;m[0]=1-2*(y*y+z*z);m[1]=2*(x*y+z*w);m[2]=2*(x*z-y*w);m[3]=2*(x*y-z*w);m[4]=1-2*(x*x+z*z);m[5]=2*(y*z+x*w);m[6]=2*(x*z+y*w);m[7]=2*(y*z-x*w);m[8]=1-2*(x*x+y*y);return m};
 
-  // --------------------------------------------------------------- body: pose, feet, ragdoll (shared with the street gang)
-  function solve(f,dt){const sk=SKU,o=UT,p=f.cur,J=f.J,D=f.D,Q=f.Hn,B=sk.J,k=sk.arm/.54,ll=sk.leg;
-    const dir=(b,m,c,h)=>{D[b*3]=m[c*3];D[b*3+1]=m[c*3+1];D[b*3+2]=m[c*3+2];Q[b*3]=m[h*3];Q[b*3+1]=m[h*3+1];Q[b*3+2]=m[h*3+2]};
-    eul(M0,f.yaw,p[iTP],p[iTR]);
-    const sp=hyp(f.vel.x,f.vel.z),mv=cl(sp/1.4),bob=(f.air||p[iFF]>.5)?0:(-.012-.016*cl(sp/4))*mv*(1+cos(f.ph*4*PI+(sp>2.8?1.2:0)));
-    const breathe=sin(time*2.1+f.seed)*.5+.5,swayP=0;
-    // pelvis
-    let hx=p[iHX]+swayP*.014,hy=p[iHY]+bob-f.s3,hz=p[iHZ];const base=sk.hip+.04-.014;
-    
-    let px=f.pos.x+(-hx*M0[0]+hz*M0[6]),py=f.pos.y+base+hy,pz=f.pos.z+(-hx*M0[2]+hz*M0[8]);
-    const runL=cl((sp-2)/2.5),fw=(f.vel.x*sin(f.yaw)+f.vel.z*cos(f.yaw))/(sp+.01)*cl(sp/2),st=sin(f.ph*2*PI)*mv;
-    eul(MA,p[iHW]+st*.10*runL+f.s1*.35,p[iHP]+runL*.10*fw+f.s0*.35,p[iHR]+f.s2*.35);mul(MP,M0,MA);
-    // legs first: if a foot is out of reach the pelvis comes down
-    const ff=p[iFF];
-    if(ff<.5){let drop=0;for(let i=0;i<2;i++){const q=f.ft[i],s=i?-1:1;if(i==0&&p[iKW]>.3)continue;const ax=px+(-(s*o.hipX)*MP[0]+(-.04)*MP[3]),ay=py+(-(s*o.hipX)*MP[1]+(-.04)*MP[4]),az=pz+(-(s*o.hipX)*MP[2]+(-.04)*MP[5]),dx=ax-q.x,dz=az-q.z,h2=dx*dx+dz*dz,L2=ll*ll*.992;const lift=min(.10,.05+sp*.03),mh=h2<L2?Math.sqrt(L2-h2):.3;drop=max(drop,ay-(q.y+sk.an+lift+mh))}py-=drop}
-    J[(0)*3]=px;J[(0)*3+1]=py;J[(0)*3+2]=pz;dir(0,MP,1,2);
-    const bo=(b,a,m)=>{const x=B[b*3]-B[a*3],y=B[b*3+1]-B[a*3+1],z=B[b*3+2]-B[a*3+2];for(let k=0;k<3;k++)J[b*3+k]=J[a*3+k]+m[k]*x+m[k+3]*y+m[k+6]*z};
-    bo(1,0,MP);eul(MA,p[iSW]*.4-st*.07*runL+f.s1*.3,p[iSP]*.45+f.s0*.3,p[iSR]*.4+f.s2*.3);mul(MS,MP,MA);dir(1,MS,1,2);bo(2,1,MS);
-    eul(MA,p[iSW]*.6-st*.16*mv+f.s1*.45,p[iSP]*.55+f.s0*.45-breathe*.018,p[iSR]*.6+f.s2*.45);mul(MC,MS,MA);dir(2,MC,1,2);bo(3,2,MC);
-    // head keeps level and looks at the player, recoil on top
-    eul(MA,f.look+p[iNW]+f.s1*1.2,p[iNP]+f.s0*1.1+(f.lookP||0),p[iNR]+f.s2*1.1);mul(MH,M0,MA);if(ff>.5)for(let i=0;i<9;i++)MH[i]=MC[i]*.7+MH[i]*.3;for(let i=0;i<9;i++)MT[i]=MH[i]+MC[i];frame(MT,0,MT[3],MT[4],MT[5],MT[6],MT[7],MT[8]);dir(3,MT,1,2);bo(4,3,MT);dir(4,MH,1,2);
-    // arms
-    const swA=p[iARM]*mv*lerp(.16,.30,runL);
-    for(let i=0;i<2;i++){const s=i?-1:1,g=i?iL:iR;let ox=p[g]*k,oy=p[g+1]*k+breathe*.006,oz=p[g+2]*k+(i?1:-1)*st*swA*-1;oy+=p[iARM]*(runL*.24+abs(oz)*.12)*mv*k;oz+=p[iARM]*runL*.12;
-      const sh=5+i,rl=hyp(ox,oy,oz)||1,sx=B[sh*3]+(s*.0)-B[6],up=cl(oy/rl)*.045+.0,fwd=cl(oz/rl,-1,1)*.05;
-      const bx=sx+s*cl(-ox/rl)*.03*1,by=B[sh*3+1]-B[7]+up,bz=B[sh*3+2]-B[8]+fwd;const ax=J[6]+MC[0]*bx+MC[3]*by+MC[6]*bz,ay=J[7]+MC[1]*bx+MC[4]*by+MC[7]*bz,az=J[8]+MC[2]*bx+MC[5]*by+MC[8]*bz;J[(sh)*3]=ax;J[(sh)*3+1]=ay;J[(sh)*3+2]=az;
-      let tx=ax+(-(s*ox)*MC[0]+oy*MC[3]+oz*MC[6]),ty=ay+(-(s*ox)*MC[1]+oy*MC[4]+oz*MC[7]),tz=az+(-(s*ox)*MC[2]+oy*MC[5]+oz*MC[8]);
-      const rq=i?iLT:iRT;let hx=(-(s*p[rq])*MC[0]+(p[rq+1])*MC[3]+(p[rq+2])*MC[6]),hy=(-(s*p[rq])*MC[1]+(p[rq+1])*MC[4]+(p[rq+2])*MC[7]),hz=(-(s*p[rq])*MC[2]+(p[rq+1])*MC[5]+(p[rq+2])*MC[8]);
-      if(i==0&&f.gun>.01){const l=hyp(f.ax,f.ay,f.az)||1;hx=lerp(hx,f.ax/l,f.gun);hy=lerp(hy,f.ay/l,f.gun);hz=lerp(hz,f.az/l,f.gun)}
-      if(i==1&&p[iGL]>.01){const h=9*3,l=hyp(Q[h],Q[h+1],Q[h+2])||1,g=p[iGL],q=-.27;const gx=J[h]+D[h]*.0-Q[h]/l*q,gy=J[h+1]-Q[h+1]/l*q,gz=J[h+2]-Q[h+2]/l*q;tx=lerp(tx,gx,g);ty=lerp(ty,gy,g);tz=lerp(tz,gz,g);hx=lerp(hx,Q[h],g);hy=lerp(hy,Q[h+1],g);hz=lerp(hz,Q[h+2],g)}
-      const e=p[i?iLE:iRE],pox=s*lerp(.32,1.05,e),poy=lerp(-1,.02,e),poz=lerp(-.55,-.35,e),qx=(-pox*MC[0]+poy*MC[3]+poz*MC[6]),qy=(-pox*MC[1]+poy*MC[4]+poz*MC[7]),qz=(-pox*MC[2]+poy*MC[5]+poz*MC[8]);
-      ik(ax,ay,az,tx,ty,tz,o.ua,o.fa,qx,qy,qz);arm3(f,5+i,7+i,9+i,ax,ay,az,-qx,-qy,-qz);
-      // hand follows the forearm, thumb side as asked; the forearm takes half the twist
-      const fa=(7+i)*3,ha=(9+i)*3;let dx=D[fa],dy=D[fa+1],dz=D[fa+2];let d=hx*dx+hy*dy+hz*dz;if(i==0&&true||p[iGL]>.5){dx-=hx*d*.75;dy-=hy*d*.75;dz-=hz*d*.75;D[ha]=dx;D[ha+1]=dy;D[ha+2]=dz;d=(hx*dx+hy*dy+hz*dz)/(dx*dx+dy*dy+dz*dz+1e-6);Q[ha]=hx;Q[ha+1]=hy;Q[ha+2]=hz;const l=hyp(hx,hy,hz)||1;d=(D[ha]*hx+D[ha+1]*hy+D[ha+2]*hz)/(l*l);D[ha]-=hx*d;D[ha+1]-=hy*d;D[ha+2]-=hz*d}else{D[ha]=dx;D[ha+1]=dy;D[ha+2]=dz;Q[ha]=hx-dx*d;Q[ha+1]=hy-dy*d;Q[ha+2]=hz-dz*d}
-      const l1=hyp(qx,qy,qz)||1,l2=hyp(hx,hy,hz)||1;Q[fa]=-qx/l1*.55+hx/l2*.45;Q[fa+1]=-qy/l1*.55+hy/l2*.45;Q[fa+2]=-qz/l1*.55+hz/l2*.45}
-    // legs
-    for(let i=0;i<2;i++){const s=i?-1:1,q=f.ft[i];const ax=px+(-(s*o.hipX)*MP[0]+(-.04)*MP[3]),ay=py+(-(s*o.hipX)*MP[1]+(-.04)*MP[4]),az=pz+(-(s*o.hipX)*MP[2]+(-.04)*MP[5]);J[(11+i)*3]=ax;J[(11+i)*3+1]=ay;J[(11+i)*3+2]=az;
-      const fy=q.yaw,fsx=sin(fy),fcz=cos(fy);let pit=q.pit,tx=q.x,ty=q.y+sk.an,tz=q.z;
-      if(!q.on){const d=hyp(ax-tx,ay-ty,az-tz),ov=d-ll*.985;q.heel=damp(q.heel,cl(ov*7,0,.85),22,dt)}else q.heel=damp(q.heel,0,16,dt);
-      pit+=q.heel;if(pit>0&&!q.on){const c=1-cos(pit);tx+=fsx*.13*c;tz+=fcz*.13*c;ty+=sin(pit)*.14}
-      let fx=fsx*cos(pit),fyv=-sin(pit),fz=fcz*cos(pit);
-      if(ff>.01){const kick=sin(time*7+f.seed+i*2.6)*.10,lx=s*.15,ly=-ll*(i?.80:.70),lz=(i?.10:.26)+kick;const vx=px+(-lx*MP[0]+ly*MP[3]+lz*MP[6]),vy=py+(-lx*MP[1]+ly*MP[4]+lz*MP[7]),vz=pz+(-lx*MP[2]+ly*MP[5]+lz*MP[8]);tx=lerp(tx,vx,ff);ty=lerp(ty,max(vy,f.pos.y-2),ff);tz=lerp(tz,vz,ff);fx=lerp(fx,MP[6]*.6-MP[3]*.6,ff);fyv=lerp(fyv,MP[7]*.6-MP[4]*.6,ff);fz=lerp(fz,MP[8]*.6-MP[5]*.6,ff)}
-      if(i==0&&p[iKW]>.01){const w=smooth(0,1,p[iKW]),kx=o.hipX*.3+p[iKF],vx=f.pos.x+(-kx*M0[0]+(p[iKF+2])*M0[6]),vz=f.pos.z+(-kx*M0[2]+(p[iKF+2])*M0[8]),vy=f.pos.y+p[iKF+1];tx=lerp(tx,vx,w);ty=lerp(ty,vy,w);tz=lerp(tz,vz,w);const e=smooth(.35,.8,p[iKF+2]);fx=lerp(fx,M0[6]*(1-e*.85),w);fyv=lerp(fyv,lerp(-.35,1,e),w);fz=lerp(fz,M0[8]*(1-e*.85),w)}
-      const pf=lerp(1,.35,ff),kx=fsx*pf+MP[6]*.8+s*-cos(f.yaw)*.12,ky=.05+MP[7]*.8*ff,kz=fcz*pf+MP[8]*.8+s*sin(f.yaw)*.12;ik(ax,ay,az,tx,ty,tz,o.thigh,o.shin,kx,ky,kz);arm3(f,11+i,13+i,15+i,ax,ay,az,kx,ky,kz);
-      const b=(15+i)*3,h=(13+i)*3;D[b]=fx;D[b+1]=fyv;D[b+2]=fz;Q[b]=-D[h]*.35;Q[b+1]=-D[h+1]*.35+.8*(1-ff*.8);Q[b+2]=-D[h+2]*.35;if(i==0&&p[iKW]>.4){Q[b]=-D[h]-M0[6]*.0;Q[b+1]=-D[h+1]+.2;Q[b+2]=-D[h+2]}}
-    if(f.bl>0){f.bl=max(0,f.bl-dt/f.blDur);const w=f.bl*f.bl*(3-2*f.bl);for(let i=0;i<NB*3;i++){J[i]=lerp(J[i],f.J0[i],w);D[i]=lerp(D[i],f.D0[i],w);Q[i]=lerp(Q[i],f.H0[i],w)}}}
-  function arm3(f,a,b,c,ax,ay,az,hx,hy,hz){const J=f.J,D=f.D,Q=f.Hn;J[b*3]=EP[0];J[b*3+1]=EP[1];J[b*3+2]=EP[2];J[c*3]=WP[0];J[c*3+1]=WP[1];J[c*3+2]=WP[2];D[a*3]=EP[0]-ax;D[a*3+1]=EP[1]-ay;D[a*3+2]=EP[2]-az;D[b*3]=WP[0]-EP[0];D[b*3+1]=WP[1]-EP[1];D[b*3+2]=WP[2]-EP[2];const l=1/(hyp(D[b*3],D[b*3+1],D[b*3+2])||1);D[b*3]*=l;D[b*3+1]*=l;D[b*3+2]*=l;Q[a*3]=Q[b*3]=hx;Q[a*3+1]=Q[b*3+1]=hy;Q[a*3+2]=Q[b*3+2]=hz}
-  const MW=new Float64Array(9);
-  function write(f){const F=SKU.F,B=SKU.J,d=K.data,J=f.J;let o=f.row*TW*4;for(let b=0;b<NB;b++){frameA(MW,f.D,f.Hn,b*3);const g=b*9,bx=B[b*3],by=B[b*3+1],bz=B[b*3+2];
-    for(let r=0;r<3;r++){const x=MW[r]*F[g]+MW[r+3]*F[g+3]+MW[r+6]*F[g+6],y=MW[r]*F[g+1]+MW[r+3]*F[g+4]+MW[r+6]*F[g+7],z=MW[r]*F[g+2]+MW[r+3]*F[g+5]+MW[r+6]*F[g+8];d[o++]=x;d[o++]=y;d[o++]=z;d[o++]=J[b*3+r]-(x*bx+y*by+z*bz)-(r==1?f.sink:0)}}}
-
-  function gait(f,dt){const o=UT,p=f.cur,sp=hyp(f.vel.x,f.vel.z),run=cl((sp-2)/1.6),cad=(sp<.2?1.25:lerp(.95,1.95,cl(sp/4.6)))*(.86/SKU.leg)*(f.state=='stag'||f.state=='hit'?1.35:1),sf=lerp(.42,.64,run),Ts=sf/cad,Tg=(1-sf)/cad;
-    const fx=sin(f.yaw),fz=cos(f.yaw),rx=-fz,rz=fx,calm=1-cl(sp/2.2);let far=0;
-    const home=(i)=>{const s=i?-1:1,lat=s*(o.hipX+p[iWD]*(1-run*.8)),fo=(i?1:-1)*p[iSPL]*.5*lerp(.35,1,calm);HX=f.pos.x+rx*lat+fx*(fo+p[iHZ]*.35);HZ=f.pos.z+rz*lat+fz*(fo+p[iHZ]*.35)};let HX=0,HZ=0;
-    for(let i=0;i<2;i++){home(i);const q=f.ft[i];if(!q.on)far=max(far,hyp(q.x-HX,q.z-HZ))}
-    const go=sp>.12||far>.13||f.ft[0].on||f.ft[1].on;if(!go)return;const kick=p[iKW]>.2;
-    f.ph=(f.ph+dt*cad)%1;
-    for(let i=0;i<2;i++){const q=f.ft[i];if(kick&&i==0){home(0);q.x=HX;q.z=HZ;q.on=false;continue}const a=(f.ph+(i?.5:0))%1,sw=a<sf;home(i);const s=i?-1:1,ty=f.yaw-s*(.10+.42*calm*(i?0:1)*cl(p[iSPL]*3))*(1-run);
-      if(sw&&!q.on&&(sp>.12||hyp(q.x-HX,q.z-HZ)>.05)&&!(a>.25)){q.on=true;q.sx=q.x;q.sz=q.z;q.sy=q.y;q.y0=q.yaw}
-      if(q.on){const t=cl(a/sf);const e=t*t*(3-2*t),lead=(1-t)*Ts*.0+Tg*.5,tx=HX+f.vel.x*(lead+(1-t)*Ts),tz=HZ+f.vel.z*(lead+(1-t)*Ts);q.x=lerp(q.sx,tx,e);q.z=lerp(q.sz,tz,e);q.yaw=q.y0+angd(q.y0,ty)*e;const g=f.gy;q.y=lerp(q.sy,g,e)+sin(PI*t)*(.045+.035*min(sp,2)+.10*run);const fwd=(f.vel.x*fx+f.vel.z*fz)/(sp+.3);q.pit=(t<.55?sin(PI*t/.55)*lerp(.35,1.0,run):-sin(PI*(t-.55)/.45)*.28)*cl(fwd*sp);if(!sw||t>=.999){q.on=false;q.y=g;q.pit=0;if(sp>3)f.stepFx=1}}
-      else if(hyp(q.x-HX,q.z-HZ)>1.1){q.x=HX;q.z=HZ;q.y=f.gy}}}
-  function footSnap(f){const o=UT;for(let i=0;i<2;i++){const s=i?-1:1,q=f.ft[i];q.x=f.pos.x-cos(f.yaw)*s*(o.hipX+.05)+sin(f.yaw)*(i?.14:-.14);q.z=f.pos.z+sin(f.yaw)*s*(o.hipX+.05)+cos(f.yaw)*(i?.14:-.14);q.y=f.gy;q.on=false;q.yaw=f.yaw;q.heel=0;q.pit=0}}
-
-  function ragStart(f,vx,vy,vz,tw=0){const J=f.J,x=f.x,px=f.px,sk=SKU;f.air=false;f.rt=0;f.still=0;f.asleep=false;f.touch=false;f.bl=0;
-    for(let i=0;i<RN;i++){const b=RMAP[i];if(b>=0)for(let k=0;k<3;k++)x[i*3+k]=J[b*3+k]}for(let i=0;i<2;i++)for(let k=0;k<3;k++)x[(6+i)*3+k]=J[(15+i)*3+k]+f.D[(15+i)*3+k]*.16;for(let k=0;k<3;k++)x[45+k]=J[12+k]+f.D[12+k]*.11*sk.hs;
-    const h=1/60,cy=J[1];for(let i=0;i<RN;i++){const up=cl((x[i*3+1]-f.pos.y)/1.5,0,1.2),w=lerp(.45,1.1,up);px[i*3]=x[i*3]-(vx*w+tw*(x[i*3+2]-J[2]))*h;px[i*3+1]=x[i*3+1]-vy*h;px[i*3+2]=x[i*3+2]-(vz*w-tw*(x[i*3]-J[0]))*h;const e=i>=2&&i<=7||i>=10&&i<=13?1.6:.3;for(let k=0;k<3;k++)px[i*3+k]+=rr(-e,e)*h}}
-  function ragStep(f,h){const x=f.x,q=f.px,sp=RSP,o=UT,g=o.gT>1.2?1.3:1,old=f.rt>3?.93:.992;let mxv=0;
-    for(let i=0;i<RN*3;i+=3){for(let k=0;k<3;k++){let v=(x[i+k]-q[i+k])*old;v=cl(v,-.30,.30);if(k!=1||f.touch)mxv=max(mxv,abs(v));q[i+k]=x[i+k];x[i+k]+=v}x[i+1]-=9.8*1.25*h*h}
-    f.touch=false;
-    for(let it=0;it<7;it++){
-      for(let c=0;c<sp.c.length;c++){const e=sp.c[c],a=e[0]*3,b=e[1]*3;let dx=x[b]-x[a],dy=x[b+1]-x[a+1],dz=x[b+2]-x[a+2],d=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-4;if(e[3]&&d>=e[2])continue;const m=(d-e[2])/d*.5*e[4];dx*=m;dy*=m;dz*=m;x[a]+=dx;x[a+1]+=dy;x[a+2]+=dz;x[b]-=dx;x[b+1]-=dy;x[b+2]-=dz}
-      // knees and elbows bend one way only
-      {const lx=x[3]-x[0]+x[27]-x[24],ly=x[4]-x[1]+x[28]-x[25],lz=x[5]-x[2]+x[29]-x[26],ux=x[24]+x[27]-x[0]-x[3],uy=x[25]+x[28]-x[1]-x[4],uz=x[26]+x[29]-x[2]-x[5];let Fx=ly*uz-lz*uy,Fy=lz*ux-lx*uz,Fz=lx*uy-ly*ux;const l=1/(hyp(Fx,Fy,Fz)||1);Fx*=l;Fy*=l;Fz*=l;
-        for(let s=0;s<2;s++){const a=s*3,b=(2+s)*3,c=(4+s)*3;let d=(x[b]-(x[a]+x[c])*.5)*Fx+(x[b+1]-(x[a+1]+x[c+1])*.5)*Fy+(x[b+2]-(x[a+2]+x[c+2])*.5)*Fz;if(d<.015){d=(.015-d)*.35;x[b]+=Fx*d;x[b+1]+=Fy*d;x[b+2]+=Fz*d;x[a]-=Fx*d*.5;x[a+1]-=Fy*d*.5;x[a+2]-=Fz*d*.5;x[c]-=Fx*d*.5;x[c+1]-=Fy*d*.5;x[c+2]-=Fz*d*.5}
-          d=(x[b]-x[a])*Fx+(x[b+1]-x[a+1])*Fy+(x[b+2]-x[a+2])*Fz;if(d<-.12){d=(-.12-d)*.4;x[b]+=Fx*d;x[b+1]+=Fy*d;x[b+2]+=Fz*d;x[a]-=Fx*d*.5;x[a+1]-=Fy*d*.5;x[a+2]-=Fz*d*.5}
-          const e=(8+s)*3,m=(10+s)*3,w=(12+s)*3;d=(x[m]-(x[e]+x[w])*.5)*Fx+(x[m+1]-(x[e+1]+x[w+1])*.5)*Fy+(x[m+2]-(x[e+2]+x[w+2])*.5)*Fz;if(d>-.01){d=(d+.01)*.3;x[m]-=Fx*d;x[m+1]-=Fy*d;x[m+2]-=Fz*d;x[w]+=Fx*d*.6;x[w+1]+=Fy*d*.6;x[w+2]+=Fz*d*.6}}}
-      for(let i=0;i<RN;i++){const a=i*3,r=RR[i]*g;
-        if(it>2){for(let k=0;k<f.bx.length;k++){const b=f.bx[k];if(x[a+1]>b.y1-.02||x[a+1]<b.y0||x[a]<b.x0-r||x[a]>b.x1+r||x[a+2]<b.z0-r||x[a+2]>b.z1+r)continue;if(b.y1-x[a+1]<.45&&q[a+1]>b.y1-.12)continue;const l=x[a]-b.x0+r,R=b.x1+r-x[a],n=x[a+2]-b.z0+r,s=b.z1+r-x[a+2],m=min(l,R,n,s);if(m==l)x[a]-=l;else if(m==R)x[a]+=R;else if(m==n)x[a+2]-=n;else x[a+2]+=s}
-          const fl=floorIn(f.bx,x[a],x[a+2],max(x[a+1],q[a+1]))+r;if(x[a+1]<fl){x[a+1]=fl;f.touch=true;if(it==6){const fr=i<2||i==8||i==9?.55:.42;q[a]=lerp(x[a],q[a],fr);q[a+2]=lerp(x[a+2],q[a+2],fr);if(f.fx<=0&&q[a+1]-fl>.045&&(i<2||i==8||i==9||i==15)){f.fx=.3;H.dust(Vt.set(x[a],fl-r+.05,x[a+2]),6);H.sfx('thud',.8,f.pos)}q[a+1]=lerp(x[a+1],q[a+1],-.02)}}}}}
-    return mxv/h}
-  function ragPose(f){const x=f.x,J=f.J,D=f.D,Q=f.Hn,sk=SKU,B=sk.J;
-    const fr=(m,a,b,ux,uy,uz)=>{const lx=x[b*3]-x[a*3],ly=x[b*3+1]-x[a*3+1],lz=x[b*3+2]-x[a*3+2];frame(m,0,ux,uy,uz,ly*uz-lz*uy,lz*ux-lx*uz,lx*uy-ly*ux)};
-    const hx=(x[0]+x[3])*.5,hy=(x[1]+x[4])*.5,hz=(x[2]+x[5])*.5,sx=(x[24]+x[27])*.5,sy=(x[25]+x[28])*.5,sz=(x[26]+x[29])*.5,ux=sx-hx,uy=sy-hy,uz=sz-hz;fr(MP,0,1,ux,uy,uz);fr(MC,8,9,ux,uy,uz);
-    const put=(b,m)=>{D[b*3]=m[3];D[b*3+1]=m[4];D[b*3+2]=m[5];Q[b*3]=m[6];Q[b*3+1]=m[7];Q[b*3+2]=m[8]},off=(b,ox,oy,oz,m,y,z)=>{J[b*3]=ox+m[3]*y+m[6]*z;J[b*3+1]=oy+m[4]*y+m[7]*z;J[b*3+2]=oz+m[5]*y+m[8]*z};
-    put(0,MP);off(0,hx,hy,hz,MP,.04,0);for(let i=0;i<9;i++)MS[i]=MP[i]+MC[i];frame(MS,0,MS[3],MS[4],MS[5],MS[6],MS[7],MS[8]);put(1,MS);off(1,hx,hy,hz,MP,.13,-.005);put(2,MC);off(2,sx,sy,sz,MC,B[7]-sk.shY,0);off(3,sx,sy,sz,MC,B[10]-sk.shY,-.004);
-    let dx=x[45]-J[9],dy=x[46]-J[10],dz=x[47]-J[11];frame(MH,0,dx,dy,dz,MC[6],MC[7],MC[8]);for(let i=0;i<9;i++)MT[i]=MH[i]+MC[i];frame(MT,0,MT[3],MT[4],MT[5],MT[6],MT[7],MT[8]);put(3,MT);put(4,MH);off(4,J[9],J[10],J[11],MT,B[13]-B[10],.017);
-    for(let s=0;s<2;s++){const limb=(a,b,c,ba,bb,bc,m,sg)=>{const ax=x[a*3],ay=x[a*3+1],az=x[a*3+2],ex=x[b*3],ey=x[b*3+1],ez=x[b*3+2],cx=x[c*3],cy=x[c*3+1],cz=x[c*3+2];J[ba*3]=ax;J[ba*3+1]=ay;J[ba*3+2]=az;J[bb*3]=ex;J[bb*3+1]=ey;J[bb*3+2]=ez;J[bc*3]=cx;J[bc*3+1]=cy;J[bc*3+2]=cz;
-        D[ba*3]=ex-ax;D[ba*3+1]=ey-ay;D[ba*3+2]=ez-az;D[bb*3]=cx-ex;D[bb*3+1]=cy-ey;D[bb*3+2]=cz-ez;const hx=(ex-(ax+cx)*.5)*sg*6+m[6]*.35,hy=(ey-(ay+cy)*.5)*sg*6+m[7]*.35,hz=(ez-(az+cz)*.5)*sg*6+m[8]*.35;Q[ba*3]=Q[bb*3]=hx;Q[ba*3+1]=Q[bb*3+1]=hy;Q[ba*3+2]=Q[bb*3+2]=hz};
-      limb(2*0+s,2+s,4+s,11+s,13+s,15+s,MP,1);limb(8+s,10+s,12+s,5+s,7+s,9+s,MC,-1);const h=(9+s)*3,fa=(7+s)*3;for(let k=0;k<3;k++){D[h+k]=D[fa+k];Q[h+k]=Q[fa+k]}const a=(15+s)*3;for(let k=0;k<3;k++){D[a+k]=x[(6+s)*3+k]-x[(4+s)*3+k]+(k==1?.03:0);Q[a+k]=-D[(13+s)*3+k]}}
-    f.pos.set(hx,f.gy,hz)}
-
-
-
+  const {solve,write,gait,footSnap,ragStart,ragStep,ragPose}=createBodies(data,SKU,UT,RSP,H);
   // --------------------------------------------------------------- guards
   const steer=(f,tx,tz,v,dt,k=7)=>{const l=hyp(tx,tz);if(l>.05){f.vel.x=damp(f.vel.x,tx/l*min(v,l*3),k,dt);f.vel.z=damp(f.vel.z,tz/l*min(v,l*3),k,dt)}else{f.vel.x=damp(f.vel.x,0,k,dt);f.vel.z=damp(f.vel.z,0,k,dt)}};
   const turn=(f,a,r,dt)=>{f.yaw+=cl(angd(f.yaw,a),-r*dt,r*dt)};
@@ -266,4 +278,3 @@ export function createArmy(scene,city,hooks={}){
       else if((g.type==='car'||g.type==='tank')&&g.state!=='fly'){ // keep out of the vehicle's outline
         const x=f.pos.x-g.pos.x,z=f.pos.z-g.pos.z,fx=sin(g.yaw),fz=cos(g.yaw),a=x*fx+z*fz,b=x*-fz+z*fx,W=g.type==='car'?1.25:2.0,L=g.type==='car'?2.7:3.5;if(abs(a)<L&&abs(b)<W){if(g.v>4){strike(f,40,fx,0,fz,'car',g.v);continue}const pb=W-abs(b),pa=L-abs(a);if(pb<pa){const q=Math.sign(b||1)*pb*min(1,dt*12);f.pos.x+=-fz*q;f.pos.z+=fx*q}else{const q=Math.sign(a||1)*pa*min(1,dt*12);f.pos.x+=fx*q;f.pos.z+=fz*q}}}}
     if(f.state==='down')return;const nx=f.pos.x+f.vel.x*dt,nz=f.pos.z+f.vel.z*dt;city.near(nx,nz,1,f.bx);const bad=(x,z)=>{for(let i=0;i<f.bx.length;i++){const b=f.bx[i];if(b.y1>f.pos.y+.5&&b.y0<f.pos.y+1.7&&x>b.x0-.32&&x<b.x1+.32&&z>b.z0-.32&&z<b.z1+.32)return true}return false};
-    const now=bad(f.pos.x,f.pos.z);if(now||!bad(nx,nz)){f.pos.x=nx;f.pos.z=nz;if(now)for(let i=0;i<f.bx.length;i++){const b=f.bx[i];if(b.y1>f.pos.y+.5&&b.y0<f.pos.y+1.7&&nx>b.x0-.32&&nx<b.x1+.32&&nz>b.z0-.32&&nz<b.z1+.32){const l=nx-b.x0+.33,r=b.x1+.33-nx,n=nz-b.z0+.33,s=b.z1+.33-nz,m=min(l,r,n,s);if(m===l)f.pos.x-=l;else if(m===r)f.pos.x+=r;else if(m===n)f.pos.z-=n;else f.pos.z+=s;break}}}else if(!bad(nx,f.pos.z)){f.pos.x=nx;f.vel.z*=.5}else if(!bad(f.pos.x,nz)){f.pos.z=nz;f.vel.x*=.5}else if(f.state==='flee'){const x=f.fdx;f.fdx=-f.fdz;f.fdz=x}
