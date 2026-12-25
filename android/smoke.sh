@@ -14,7 +14,8 @@ note(){ echo "$(date +%T) $*" >> shots/steps.txt; }
 up(){ adb shell pidof $A > /dev/null; }
 open_(){ adb shell am start -W -n $A/.MainActivity 2>&1 | tr '\n' ' ' >> shots/steps.txt; note opened; }
 open_
-clear(){ adb shell dumpsys window | grep mCurrentFocus | grep -q "Not Responding" && { adb shell am force-stop $L; sleep 3; }; }
+# "isn't responding" on a machine without a graphics chip: wait for our own app, close the others
+clear(){ local f=$(adb shell dumpsys window | grep mCurrentFocus); echo "$f" | grep -q "Not Responding" || return 1; note "not responding: $f"; if echo "$f" | grep -q $A; then adb shell input tap 300 255; else adb shell am force-stop $L; fi; sleep 4; }
 front(){ adb shell dumpsys window | grep mCurrentFocus | grep -q $A && return; note "not in front: $(adb shell dumpsys window | grep -m1 mCurrentFocus) pid=$(adb shell pidof $A)"; adb logcat -d | grep -iE "copperline|lowmemory|am_kill|died|crash" | tail -40 >> shots/steps.txt; open_; }
 wait_ready(){ for i in $(seq 48); do log "LOG ready\|INFO ready" && break; clear; [ $((i%4)) = 0 ] && front; sleep 5; done; note "ready after $i rounds"; adb shell dumpsys meminfo $A | grep -E "TOTAL PSS|TOTAL RSS" >> shots/steps.txt; }
 shot(){ clear; adb exec-out screencap -p > "shots/$1.png"; adb shell dumpsys window | grep -m1 mCurrentFocus; }
@@ -34,7 +35,7 @@ wait_ready
 for i in $(seq 20); do sleep 8; shot 1-menu; python3 /tmp/drawn.py shots/1-menu.png && break; done; note "menu drawn after $i tries"; adb logcat -d -s Copperline | grep -i 'depth step\|error\|GL' | head >> shots/steps.txt; python3 /tmp/drawn.py shots/1-menu.png || { keep_=1; adb logcat -d | grep -i 'copperline\|chromium\|GL' | tail -80 >> shots/steps.txt; echo 'menu stays black'; exit 1; }
 W=915; H=412
 hold(){ adb shell input swipe $((W*$1/1000)) $((H*$2/1000)) $((W*$1/1000)) $((H*$2/1000-2)) $3; }
-for i in 1 2 3 4; do hold 200 330 150; sleep 12; log "start free" && break; done
+for i in 1 2 3 4; do clear; hold 200 260 150; sleep 12; log "start free" && break; done
 sleep 20; shot 2-start
 adb shell input swipe $((W*110/1000)) $((H*780/1000)) $((W*110/1000)) $((H*600/1000)) 9000; shot 3-run
 hold 800 860 300; hold 912 800 9000; shot 4-swing
@@ -42,10 +43,10 @@ hold 912 800 12000; shot 5-swing
 adb shell input keyevent BACK; sleep 12; shot 6-pause
 keep(){ adb logcat -d | grep -E " Copperline:|FATAL|ANR in|Fatal signal|Process $A" | tail -60 >> shots/log.txt; }
 # The super villains, then the flying hero, by way of the main menu
-for i in 1 2 3; do hold 200 790 150; sleep 8; hold 240 790 150; sleep 12; log "start duel" && break; done
+for i in 1 2 3; do clear; hold 200 790 150; sleep 8; clear; hold 240 790 150; sleep 12; log "start duel" && break; done
 sleep 45; shot v1-villain; hold 926 422 6000; shot v2-villain; log "start duel" && note "villains started"
 adb shell input keyevent BACK; sleep 12
-for i in 1 2 3; do hold 200 790 150; sleep 8; shot t0-menu; hold 240 660 150; sleep 12; log "start titan" && break; done
+for i in 1 2 3; do clear; hold 200 790 150; sleep 8; shot t0-menu; hold 240 660 150; sleep 12; log "start titan" && break; done
 sleep 25; shot t1-ashgar
 hold 804 876 9000; shot t2-hover
 hold 926 422 9000; shot t3-beams
