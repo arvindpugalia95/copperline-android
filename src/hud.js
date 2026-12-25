@@ -15,12 +15,13 @@
 //     Ashgar (mode 'titan'): alert 0..5 (bells, 0 hides them), damage (crowns), combo (streak), carry (bool; Grab turns into Throw),
 //       cross {hot,heat,over}|null  crosshair in the middle: hot = something under it can be hit, heat 0..1 of the eye beams (`heat` at top level works too),
 //                                   over = beams locked until they cool (default: heat at .97 or more). `score` and `time` are not shown in this mode
+//       lock {x,y,r,kind:'person'|'car'|'foe',hp:0..1|undefined,k:0..1}|null   auto-aim marker: px, r half-size of the target, k closes and fades it in
 //   hud.toast(text,small)   big line and optional small line under it
 //   hud.hint(padText,touchText)   '{RT}' '{A}' '{L}' (left stick)... become glyphs, and keys on a keyboard; in touchText '{Swing}' is a button name. hint() hides it
 //   hud.flash('hurt'|'perfect')
-// Settings (saved in store, then actions.setting(key,value)): camSpeed .4..2 (1), invertY false, volume 0..1 (.8), music true, gfx 'auto'|'low'|'medium'|'high', flow true
+// Settings (saved in store, then actions.setting(key,value)): camSpeed .4..2 (1), invertY false, volume 0..1 (.8), music true, gfx 'auto'|'low'|'medium'|'high', flow true, aim 0|1|2 (2), fly 'easy'|'heavy' ('easy')
 import {ICONS} from './input.js';
-export const DEFAULTS={camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true};
+export const DEFAULTS={camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true,aim:2,fly:'easy'};
 
 export function createStore(prefix='copperline.'){
   const mem=new Map();
@@ -54,6 +55,7 @@ export function createHud(store,actions={}){
   function goBack(){if(page==='settings'||page==='controls'){show(from);return true}if(page==='pause'){act('resume');return true}if(page==='results'){act('menu');return true}return false}
   function move(d){const it=items(),c=it.includes(last[page])?last[page]:it[0];if(!it.length)return;
     if((d==='left'||d==='right')&&c._adj){c._adj(d==='left'?-1:1);act('ui');return}
+    if(page==='settings'&&(d==='up'||d==='down')){select(it[(it.indexOf(c)+(d==='up'?-1:1)+it.length)%it.length]);act('ui');return}     // two columns, read one after the other
     const v=d==='up'||d==='down',in_=o=>o.left+(v?0:o.width/2),r=c.getBoundingClientRect(),cx=in_(r),cy=r.top+r.height/2,s=d==='up'||d==='left'?-1:1;let b=null,bs=1e9;
     for(const e of it){if(e===c)continue;const o=e.getBoundingClientRect(),dx=in_(o)-cx,dy=o.top+o.height/2-cy,al=(v?dy:dx)*s,off=Math.abs(v?dx:dy);if(al<8||!v&&off>al)continue;const k=al+off*.6;if(k<bs){bs=k;b=e}}
     if(!b&&v){const i=it.indexOf(c);b=s<0?it[it.length-1]:it[0];if(i<0)b=it[0]}                                 // wrap round
@@ -93,7 +95,9 @@ export function createHud(store,actions={}){
   slider('volume','Volume',0,1,.05,v=>Math.round(v*100)+'%');
   choice('music','Music',onoff);
   choice('gfx','Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']]);
-  choice('flow','Swing style',[[true,'Flowing'],[false,'Simulation']],'Simulation is a pure rope, harder');
+  choice('aim','Auto-aim',[[0,'Off'],[1,'Light'],[2,'Strong']],'For Ashgar');
+  choice('fly','Flight',[['easy','Easy'],['heavy','Heavy']],'Heavy keeps its momentum');
+  choice('flow','Swing style',[[true,'Flowing'],[false,'Simulation']],'Simulation is harder');
 
   /* ---------- controls page ---------- */
   const PADSVG=(()=>{let s='';const L=[],R=[];
@@ -118,11 +122,11 @@ export function createHud(store,actions={}){
   const tabs=['Controller','Touch','Keyboard','Ashgar'].map((t,i)=>{const b=mk('button','',t);b.tabIndex=-1;b.addEventListener('click',()=>{tab(i);act('ui')});$('tabs').append(b);return b});let tabI=0;
   $('tabs').tabIndex=-1;$('tabs').dataset.nav='';$('tabs')._adj=d=>tab(cl(tabI+d,0,3));$('tabs')._ok=()=>tab((tabI+1)%4);
   function tab(i){tabI=i;tabs.forEach((b,j)=>b.classList.toggle('on',i===j));const c=$('cbody');if(!i){c.innerHTML=PADSVG;return}
-    if(i===3){c.innerHTML='<div class="keys ash">'+ASH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:6px">${t[1]}</b></span><span>${t[2]}</span><span><i class="gl${t[3].length<2?' r':''}" style="font-style:normal">${t[3]}</i><i class="gl key" style="font-style:normal">${t[4]}</i></span></p>`).join('')+'<p><span>Sticks</span><span>Left moves, right looks and aims</span><span></span></p></div>';return}
+    if(i===3){c.innerHTML='<div class="keys ash">'+ASH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:6px">${t[1]}</b></span><span>${t[2]}</span><span><i class="gl${t[3].length<2?' r':''}" style="font-style:normal">${t[3]}</i><i class="gl key" style="font-style:normal">${t[4]}</i></span></p>`).join('')+'<p><span>Sticks</span><span>Left moves, right looks</span><span></span></p><div class="foot">Tap Boost twice to keep flying fast, press it again to stop.</div><div class="foot">Auto-aim locks on to the person, car or enemy nearest the crosshair. Change it in Settings.</div></div>';return}
     c.innerHTML='<div class="keys">'+(i===1?TOUCH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:8px">${t[1]}</b></span><span>${t[2]}</span></p>`):KEYSL.map(t=>`<p><span>${t[0]}</span><span>${t[1]}</span></p>`)).join('')+'</div>'}
 
   /* ---------- in play: everything below writes to the DOM only when a value really changed ---------- */
-  const was={},E={hp:$('hp'),hpI:q($('hp'),'i'),obj:$('obj'),wv:$('wv'),dr:$('dr'),drI:q($('dr'),'i'),sc:$('sc'),cb:$('cb'),cbN:q($('cb'),'b'),cbS:q($('cb'),'span'),sag:q($('sp'),'path'),sp:$('sp').querySelectorAll('b'),an:$('an'),zp:$('zp'),zpL:q($('zp'),'span'),tg:$('tg'),tgA:q($('tg'),'svg'),tgD:q($('tg'),'span'),al:$('al'),dm:$('dm'),dmN:q($('dm'),'b'),cr:$('cr'),crF:q($('cr'),'.fg'),crH:q($('cr'),'.hr'),crP:q($('cr'),'p'),hud:$('hud'),dg:$('dg'),dgO:q($('dg'),'.out'),dgL:q($('dg'),'.plate')};
+  const was={},E={hp:$('hp'),hpI:q($('hp'),'i'),obj:$('obj'),wv:$('wv'),dr:$('dr'),drI:q($('dr'),'i'),sc:$('sc'),cb:$('cb'),cbN:q($('cb'),'b'),cbS:q($('cb'),'span'),sag:q($('sp'),'path'),sp:$('sp').querySelectorAll('b'),an:$('an'),zp:$('zp'),zpL:q($('zp'),'span'),tg:$('tg'),tgA:q($('tg'),'svg'),tgD:q($('tg'),'span'),al:$('al'),dm:$('dm'),dmN:q($('dm'),'b'),lk:$('lk'),lkC:[...$('lk').querySelectorAll('.c')],lkH:q($('lk'),'.h'),lkB:q($('lk'),'.h .b'),lkF:q($('lk'),'.h .f'),cr:$('cr'),crF:q($('cr'),'.fg'),crH:q($('cr'),'.hr'),crP:q($('cr'),'p'),hud:$('hud'),dg:$('dg'),dgO:q($('dg'),'.out'),dgL:q($('dg'),'.plate')};
   const ch=(k,v)=>was[k]!==v&&((was[k]=v),true),vis=(k,e,on)=>{if(ch('v'+k,on))e.toggleAttribute('hidden',!on)};
   function put(k,e,x,y){x=Math.round(x*2)/2;y=Math.round(y*2)/2;if(was['x'+k]!==x||was['y'+k]!==y){was['x'+k]=x;was['y'+k]=y;e.style.transform='translate('+x+'px,'+y+'px)'}}
   const bump=e=>{if(e.animate)e.animate([{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:170,easing:'ease-out'})};
@@ -135,8 +139,15 @@ export function createHud(store,actions={}){
     const c=on?d.cross:null;vis('cr',E.cr,!!c);if(c){const h=Math.round(cl(c.heat==null?d.heat||0:c.heat)*50)/50,ov=c.over==null?h>=.97:!!c.over;if(ch('ht',h)){E.crF.setAttribute('stroke-dasharray',(h*75).toFixed(1)+' 100');E.cr.classList.toggle('warm',h>.6)}
       vis('hr',E.crH,h>0);if(ch('ov',ov))E.cr.classList.toggle('over',ov);if(ch('hot',!!c.hot))E.cr.classList.toggle('hot',!!c.hot);vis('crP',E.crP,!!d.carry&&src()!=='touch')}
     if(ch('ca',on&&!!d.carry))window.dispatchEvent(new CustomEvent('cl-carry',{detail:was.ca}))}
+  // Lock marker: four pieces of hot metal that close round the target. Tall and curved for people, low and square for cars, toothed tongs for enemies.
+  const LK={person:[.6,1],car:[1,.62],foe:[.86,.86]},SX=[-1,1,-1,1],SY=[-1,-1,1,1];
+  function lock(l){vis('lk',E.lk,!!l);if(!l)return;const kd=LK[l.kind]?l.kind:'foe';if(ch('lkk',kd))E.lk.setAttribute('class','mk '+kd);put('lk',E.lk,l.x,l.y);
+    const k=Math.round(cl(l.k==null?1:l.k)*25)/25,r=Math.round(cl(l.r||20,13,150));if(ch('lko',k))E.lk.style.opacity=k;
+    if(ch('lkr',r*100+k+kd)){const m=1+(1-k)*(1-k)*1.1,x=(r*LK[kd][0]+5)*m,y=(r*LK[kd][1]+5)*m,s=cl(r/30,.85,1.7);E.lkC.forEach((e,i)=>e.setAttribute('transform',`translate(${(SX[i]*x).toFixed(1)} ${(SY[i]*y).toFixed(1)}) scale(${SX[i]*-s} ${SY[i]*-s})`));
+      const w=Math.round(cl(x*1.5,26,84));was.lkw=w;E.lkH.setAttribute('transform',`translate(${-w/2} ${(y+9).toFixed(1)})`);E.lkB.setAttribute('width',w+3);was.lkh=-1}
+    const h=l.hp==null?-1:cl(l.hp);vis('lkh1',E.lkH,h>=0);if(h>=0&&ch('lkh',Math.round(h*50)))E.lkF.setAttribute('width',(was.lkw*h).toFixed(1));}
   function update(d){
-    const T=d.mode==='titan';if(d.mode&&d.mode!==mode){mode=d.mode;glyphs()}if(ch('T',T)){E.hud.classList.toggle('titan',T);E.cbS.textContent=T?'streak':'hits'}titan(d,T);
+    const T=d.mode==='titan';if(d.mode&&d.mode!==mode){mode=d.mode;glyphs()}if(ch('T',T)){E.hud.classList.toggle('titan',T);E.cbS.textContent=T?'streak':'hits'}titan(d,T);lock(d.lock||null);
     const hp=Math.round(cl(d.hp==null?100:d.hp,0,100));vis('hp',E.hp,d.mode!=='free'||hp<100);if(ch('hp',hp)){E.hpI.style.transform='scaleX('+hp/100+')';E.hp.classList.toggle('low',hp<=30)}
     const ob=d.objective||'';if(ch('ob',ob)){E.obj.hidden=!ob;E.obj.textContent=ob}
     const w=d.wave||0,f=d.foes==null?-1:d.foes;vis('wv',E.wv,w>0);if(w>0&&(ch('w',w)|ch('f',f))){E.wv.textContent='';E.wv.append(mk('b','','Wave '+w));if(f>=0)E.wv.append(mk('span','',f===0?'All down':f+' left'))}
