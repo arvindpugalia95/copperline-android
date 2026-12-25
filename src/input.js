@@ -9,6 +9,8 @@
 //     jump,jumpP,jumpR  zipP  attackP  heavyP  dodgeP  dive(B held)  trick(LB held)  reel(RB held)  resetP(R3)  pauseP(Start, Esc, pad unplugged)
 //     zip (LT held)  reelP (RB pressed)
 //     Ashgar uses the same fields: swing boost, zip eye beams, jump rise, dive sink, attackP punch, heavyP slam or clap, trick freezing breath, reelP grab or throw
+//     lookActive   the player is turning the camera now (stays true .1 s after the last movement); lookMag 0..1 how hard
+//     In the two titan contexts a double tap on boost (any device) keeps `swing` true until boost is pressed again: boostLock is then true
 //     source       'pad' | 'touch' | 'key'  (also document.body.dataset.source, and a window event 'cl-source')
 //   input.context('air'|'ground'|'fight'|'titanAir'|'titanGround')   which touch buttons show; cheap, may be called every frame
 //   input.rumble(strong 0..1, weak 0..1, ms)
@@ -51,14 +53,17 @@ const CTX={
   titanAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Slam','slam'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
   titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],null,['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']]};
 const THROW=['reel','Throw','throw'];
+// Touch look: radians per pixel depend on how fast the finger goes (px per ms, from the event clock, so the frame rate does not matter):
+// a slow finger gets about half the normal angle, a flick up to 1.7 times as much. SMOOTH is the time constant of the light smoothing; no angle is ever lost.
+const gain=v=>.55+1.2*v*v/(v*v+.81),SMOOTH=.02,TAP=.24,TAP2=.32;
 const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.05,PITCH=2.1,STICK=52;
 
 export function createInput(canvas,store){
-  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,resetP:false,pauseP:false,source:'key'};
+  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,lookActive:false,lookMag:0,boostLock:false,resetP:false,pauseP:false,source:'key'};
   const body=document.body,get=(k,d)=>store&&store.get?store.get(k,d):d,inMenu=()=>!!body.dataset.screen&&body.dataset.screen!=='play';
   const zero=()=>Object.fromEntries(ACTS.map(a=>[a,false]));
   const key=zero(),tap=zero(),tch=zero(),pad=zero(),prev=zero(),block=zero();
-  let source='',lookX=0,lookY=0,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
+  let source='',lookX=0,lookY=0,penX=0,penY=0,lookT=0,clock=0,latch=false,swWas=false,swT=-9,upT=-9,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
   function setSource(s){if(s===source)return;source=out.source=s;body.dataset.source=s;if(s!=='touch')dropTouches();window.dispatchEvent(new CustomEvent('cl-source',{detail:s}))}
   const nav=d=>window.dispatchEvent(new CustomEvent('cl-nav',{detail:d}));
 
@@ -96,18 +101,18 @@ export function createInput(canvas,store){
       if(e.button===0){mouseL=true;tap.swing=true;if(document.pointerLockElement!==canvas&&canvas.requestPointerLock)try{const p=canvas.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(_){}}return}
     setSource('touch');if(inMenu()||e.target.closest&&e.target.closest('button'))return;
     e.preventDefault();measure();dropFinger(e.pointerId);
-    const x=e.clientX,y=e.clientY,f={x,y,sx:x,sy:y,slot:null,look:false,moved:false};let bd=1e9;
+    const x=e.clientX,y=e.clientY,f={x,y,sx:x,sy:y,slot:null,look:false,moved:false,t:e.timeStamp,v:0};let bd=1e9;
     for(const s of slots){if(!s.act||s.id!==null)continue;const d=Math.hypot(x-s.x,y-s.y)-s.r;if(d<12&&d<bd){bd=d;f.slot=s}}
     if(f.slot)press(f.slot,true,e.pointerId);
     else if(x<innerWidth*.42){if(stick)return;stick=f;const m=STICK+10;f.sx=cl(x,m,innerWidth);f.sy=cl(y,m,innerHeight-m);base.className='stick';const l=layer.getBoundingClientRect();base.style.transform=`translate(${f.sx-l.left}px,${f.sy-l.top}px)`;moveKnob()}
     else f.look=true;
     fingers.set(e.pointerId,f)},{passive:false});
   function moveKnob(){const dx=stick.x-stick.sx,dy=stick.y-stick.sy,l=Math.hypot(dx,dy);const k=l>STICK?STICK/l:1;knob.style.transform=`translate(${dx*k}px,${dy*k}px)`;
-    if(l>STICK*1.7){const m=(l-STICK*1.7)/l;stick.sx+=dx*m;stick.sy+=dy*m;const r=layer.getBoundingClientRect();base.style.transform=`translate(${stick.sx-r.left}px,${stick.sy-r.top}px)`}}
+    if(l>STICK*1.12){const m=(l-STICK*1.12)/l;stick.sx+=dx*m;stick.sy+=dy*m;const r=layer.getBoundingClientRect();base.style.transform=`translate(${stick.sx-r.left}px,${stick.sy-r.top}px)`}}
   addEventListener('pointermove',e=>{const f=fingers.get(e.pointerId);if(!f)return;const dx=e.clientX-f.x,dy=e.clientY-f.y;
     if(f===stick){f.x=e.clientX;f.y=e.clientY;moveKnob();return}
-    if(!f.moved){if(Math.hypot(e.clientX-f.sx,e.clientY-f.sy)<(f.slot?9:3))return;f.moved=true;f.x=e.clientX;f.y=e.clientY;return}
-    f.x=e.clientX;f.y=e.clientY;if(f.look||f.slot&&(f.slot.act==='swing'||ctx[0]==='t'&&(f.slot.act==='zip'||f.slot.act==='trick'))){lookX+=dx*LOOK_PX;lookY-=dy*LOOK_PX*.85}});
+    if(!f.moved){if(f.slot&&Math.hypot(dx,dy)<6)return;f.moved=true}                         // a thumb resting on a button may tremble; what it moved so far is not thrown away
+    f.x=e.clientX;f.y=e.clientY;if(f.look||f.slot&&(f.slot.act==='swing'||ctx[0]==='t'&&(f.slot.act==='zip'||f.slot.act==='trick'))){const ms=cl(e.timeStamp-f.t,1,60),n=1-Math.exp(-ms/24);f.t=e.timeStamp;f.v+=(Math.hypot(dx,dy)/ms-f.v)*(f.v?n:1);const g=gain(f.v)*LOOK_PX;penX+=dx*g;penY-=dy*g*.85}});
   const up=e=>{if(e.pointerType==='mouse'){if(e.button===0||e.type==='pointercancel')mouseL=false;if(e.button===2||e.type==='pointercancel')mouseR=false;return}dropFinger(e.pointerId)};
   addEventListener('pointerup',up);addEventListener('pointercancel',up);
   const noneLeft=e=>{if(e.touches.length===0)dropTouches()};addEventListener('touchend',noneLeft);addEventListener('touchcancel',noneLeft);   // Android can lose a pointerup
@@ -132,7 +137,7 @@ export function createInput(canvas,store){
     let first=null,act=null;for(let i=0;i<list.length;i++){const g=list[i];if(!g||g.connected===false||g.axes.length<2||g.buttons.length<8)continue;first=first||g;if(g.index===P.idx)first=g;
       if(!act){const m=maps(g);for(const k of ['A','B','X','Y','ST','LB','RB'])if(bv(g,m[k])>.5){act=g;break}}}
     return act&&first&&first.index!==P.idx?act:first||act}
-  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;nv.dir='';nv.ok=nv.back=false}
+  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;nv.dir='';nv.ok=nv.back=false;P.mag=0}
   function readPad(dt,menu){const g=pickPad();
     if(!g){if(P.idx>=0){P.idx=-1;P.ref=null;padClear();if(source==='pad'){if(!menu)forcePause=true;setSource(matchMedia('(pointer:coarse)').matches?'touch':'key')}}return}
     if(g.index!==P.idx){padClear();P.idx=g.index;P.layout='';P.neg4=false;P.neg25=P.neg45=0}
@@ -140,7 +145,7 @@ export function createInput(canvas,store){
     pad.swing=P.rt;pad.zip=P.lt;pad.jump=bv(g,m.A)>.5;pad.dodge=bv(g,m.B)>.5;pad.attack=bv(g,m.X)>.5;pad.heavy=bv(g,m.Y)>.5;pad.trick=bv(g,m.LB)>.5;pad.reel=bv(g,m.RB)>.5;pad.sprintT=bv(g,m.L3)>.5;pad.reset=bv(g,m.R3)>.5;pad.pause=bv(g,m.ST)>.5;
     let ml=dead(ax(g,0),ax(g,1),.16,v);P.mx=v.x;P.my=-v.y;
     const ll=dead(ax(g,rx),ax(g,ry),.13,v);
-    const c=ll>0?Math.pow(ll,1.75)/ll:0;P.push=ll>.93?Math.min(1,P.push+dt/.55):Math.max(0,P.push-dt/.12);const acc=1+.55*P.push*P.push;P.lx=v.x*c*acc*YAW;P.ly=-v.y*c*PITCH*(1+.2*P.push);
+    const c=ll>0?Math.pow(ll,1.75)/ll:0;const p0=P.push;P.push=ll>.93?Math.min(1,P.push+dt/.5):Math.max(0,P.push-dt/.12);const pm=(p0+P.push)/2,acc=1+.8*pm*pm;P.mag=ll;P.lx=v.x*c*acc*YAW;P.ly=-v.y*c*PITCH*(1+.25*pm);
     let du=bv(g,m.U)>.5,dd=bv(g,m.D)>.5,dl=bv(g,m.L)>.5,dr=bv(g,m.R)>.5;
     if(g.mapping!=='standard'){if(g.axes.length>=8){dl=dl||ax(g,6)<-.5;dr=dr||ax(g,6)>.5;du=du||ax(g,7)<-.5;dd=dd||ax(g,7)>.5}}
     let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const a of ACTS)if(pad[a]){used=true;break}
@@ -151,7 +156,14 @@ export function createInput(canvas,store){
       if(ok&&!nv.ok&&!block.jump)nav('ok');if(bk&&!nv.back&&!block.dodge&&!block.pause)nav('back');nv.ok=ok;nv.back=bk}
     else nv.dir=''}
 
-  function releaseAll(){down.clear();mouseL=mouseR=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=0;sprintOn=false;P.push=0;
+  function setLatch(b){if(b===latch)return;latch=b;slots[0].el.classList.toggle('lock',b);if(b)body.dataset.boost='lock';else delete body.dataset.boost}
+  const unlatch=()=>setLatch(false);
+  // two short presses in a row: the second one locks. The press that unlocks never starts a new pair.
+  function boost(on){if(ctx[0]!=='t'){unlatch();swWas=on;return on}
+    if(on&&!swWas){if(latch){unlatch();swT=-9}else swT=clock;if(clock-upT>TAP2)upT=-9}
+    else if(!on&&swWas){if(clock-swT<TAP){if(upT>-9)setLatch(true);upT=latch?-9:clock}else upT=-9}
+    swWas=on;return on||latch}
+  function releaseAll(){down.clear();mouseL=mouseR=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=penX=penY=lookT=0;sprintOn=false;P.push=0;unlatch();swWas=false;swT=upT=-9;
     for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false}
   addEventListener('blur',releaseAll);addEventListener('pagehide',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
   addEventListener('orientationchange',dropTouches);
@@ -161,7 +173,8 @@ export function createInput(canvas,store){
     dt=cl(dt||0,0,.1);const menu=inMenu();
     if(menu!==lastMenu){lastMenu=menu;releaseAll();if(menu&&document.pointerLockElement)document.exitPointerLock()}
     readPad(dt,menu);
-    if(menu){for(const a of ACTS){if(!pad[a])block[a]=false;tap[a]=prev[a]=false}for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false;lookX=lookY=0;forcePause=false;return out}
+    if(menu){for(const a of ACTS){if(!pad[a])block[a]=false;tap[a]=prev[a]=false}for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false;lookX=lookY=penX=penY=0;forcePause=false;return out}
+    clock+=dt;
     if(wantCtx!==ctx&&(wantT+=dt)>.12)applyCtx(wantCtx);
     for(const a of ACTS)key[a]=false;key.swing=mouseL;key.zip=mouseR;for(const c of down){const a=KEYS[c];if(a)key[a]=true}
     let mx=0,my=0;const k=(a,b)=>down.has(a)||down.has(b)?1:0;mx=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft');my=k('KeyW','ArrowUp')-k('KeyS','ArrowDown');
@@ -169,10 +182,12 @@ export function createInput(canvas,store){
     if(source==='pad'){mx+=P.mx;my+=P.my}
     const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}out.mx=mx;out.my=my;
     const sp=get('camSpeed',1),inv=get('invertY',false)?-1:1;
+    const e=1-Math.exp(-dt/SMOOTH),tx=penX*e,ty=penY*e;penX-=tx;penY-=ty;if(Math.abs(penX)+Math.abs(penY)<1e-5)penX=penY=0;lookX+=tx;lookY+=ty;
+    const mag=Math.max(dt?cl(Math.hypot(lookX,lookY)/dt/5):0,source==='pad'?P.mag:0);lookT=mag>.012?.1:Math.max(0,lookT-dt);out.lookMag=mag;out.lookActive=lookT>0;
     out.lx=lookX*sp+(source==='pad'?P.lx*dt*sp:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*sp:0))*inv;lookX=lookY=0;
     for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
       const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
-      switch(a){case 'swing':out.swing=on;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zip=on;out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
+      switch(a){case 'swing':out.swing=boost(on);out.boostLock=latch;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zip=on;out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
         case 'dodge':out.dive=on;out.dodgeP=p;break;case 'trick':out.trick=on;break;case 'reel':out.reel=on;out.reelP=p;break;case 'sprintT':if(p)sprintOn=!sprintOn;break;case 'reset':out.resetP=p;break;case 'pause':out.pauseP=p}}
     sprintIdle=ml<.2?sprintIdle+dt:0;if(sprintIdle>.35)sprintOn=false;out.sprint=sprintOn||out.swing;
     if(forcePause){out.pauseP=true;forcePause=false}
