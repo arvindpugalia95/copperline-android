@@ -11,6 +11,7 @@
 //     Ashgar uses the same fields: swing boost, zip eye beams, jump rise, dive sink, attackP punch, heavyP slam or clap, trick freezing breath, reelP grab or throw
 //     lookActive   the player is turning the camera now (stays true .1 s after the last movement); lookMag 0..1 how hard
 //     In the two titan contexts a double tap on boost (any device) keeps `swing` true until boost is pressed again: boostLock is then true
+//     sink         D-pad down held (pad only)
 //     source       'pad' | 'touch' | 'key'  (also document.body.dataset.source, and a window event 'cl-source')
 //   input.context('air'|'ground'|'fight'|'titanAir'|'titanGround')   which touch buttons show; cheap, may be called every frame
 //   input.rumble(strong 0..1, weak 0..1, ms)
@@ -19,6 +20,7 @@
 //
 // Whether a menu is open is read from document.body.dataset.screen, which hud.js sets. In menus every game field is 0/false and
 // the pad / arrow keys send window events 'cl-nav' (detail 'up','down','left','right','ok','back') that hud.js listens to.
+import {readRaw,evalMap} from './padsetup.js';
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const ACTS=['swing','jump','zip','attack','heavy','dodge','trick','reel','sprintT','reset','pause'];
 const KEYS={ShiftLeft:'swing',ShiftRight:'swing',Space:'jump',KeyQ:'zip',KeyE:'attack',KeyF:'heavy',KeyC:'dodge',KeyT:'trick',KeyR:'reel',KeyV:'reset',Escape:'pause'};
@@ -42,6 +44,7 @@ export const ICONS={
   slam:svg('<path d="M12 2.500V14M7 9.500l5 5 5-5M2.5 18.500l4.5 2M21.5 18.500l-4.5 2M12 18v3.5"/>'),
   clap:svg('<path d="M9.5 6v12M14.5 6v12M6 8.500c-1.5 2.3-1.5 4.7 0 7M18 8.500c1.5 2.3 1.5 4.7 0 7M3 6c-2 4-2 8 0 12M21 6c2 4 2 8 0 12"/>'),
   freeze:svg('<path d="M12 3v18M4.2 7.500l15.6 9M19.8 7.500l-15.6 9M9.5 4.500L12 7l2.5-2.500M9.5 19.500L12 17l2.5 2.5"/>'),
+  guard:svg('<path d="M12 3l7.5 3v5.500c0 4.500-3 7.700-7.5 9.500-4.500-1.800-7.500-5-7.500-9.500V6zM12 7v9.500"/>'),
   grab:svg('<path d="M4 12.500l2-4.500h12l2 4.500v4H4zM7 16.500v2M17 16.500v2M8 4.500l4-2.5 4 2.5"/>'),
   throw:svg('<path d="M3 19c3-8 8-11.5 16-11.500M13.5 3l5.5 4.5-4.5 5.500M3 12.500h4M3 7.500h6"/>'),
   heavy:svg('<path d="M12 2.500v10M7.5 8.500l4.5 4.5 4.5-4.500M3 16.500l4 1.500M21 16.500l-4 1.500M8 21.500h8"/>')};
@@ -51,7 +54,7 @@ const CTX={
   air:[['swing','Swing'],['jump','Jump'],['zip','Zip'],['reel','Reel'],['dodge','Dive','dive'],['trick','Trick']],
   fight:[['attack','Attack'],['dodge','Dodge'],['heavy','Heavy'],['swing','Swing'],['jump','Jump'],['zip','Zip']],
   titanAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Slam','slam'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
-  titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],null,['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']]};
+  titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],['dodge','Guard','guard'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']]};
 const THROW=['reel','Throw','throw'];
 // Touch look: radians per pixel depend on how fast the finger goes (px per ms, from the event clock, so the frame rate does not matter):
 // a slow finger gets about half the normal angle, a flick up to 1.7 times as much. SMOOTH is the time constant of the light smoothing; no angle is ever lost.
@@ -60,13 +63,13 @@ const gain=v=>.55+1.2*v*v/(v*v+.81),SMOOTH=.02,TAP=.24,TAP2=.32;
 const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.3,PITCH=2.4,STICK=52,EDGE=.7,EASE=.030,STOP=.010,CURVE=l=>.42*l+.58*l*l;
 
 export function createInput(canvas,store){
-  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,lookActive:false,lookMag:0,boostLock:false,resetP:false,pauseP:false,source:'key'};
+  const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,sink:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,lookActive:false,lookMag:0,boostLock:false,resetP:false,pauseP:false,source:'key'};
   const body=document.body,get=(k,d)=>store&&store.get?store.get(k,d):d,inMenu=()=>!!body.dataset.screen&&body.dataset.screen!=='play';
   const zero=()=>Object.fromEntries(ACTS.map(a=>[a,false]));
   const key=zero(),tap=zero(),tch=zero(),pad=zero(),prev=zero(),block=zero();
-  let source='',lookX=0,lookY=0,penX=0,penY=0,lookT=0,clock=0,latch=false,swWas=false,swT=-9,upT=-9,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
-  function setSource(s){if(s===source)return;source=out.source=s;body.dataset.source=s;if(s!=='touch')dropTouches();window.dispatchEvent(new CustomEvent('cl-source',{detail:s}))}
-  const nav=d=>window.dispatchEvent(new CustomEvent('cl-nav',{detail:d}));
+  let source='',quiet=false,con={on:false,name:'',kind:'none'},conT=0,conS='',map=get('padmap',null),lookX=0,lookY=0,penX=0,penY=0,lookT=0,clock=0,latch=false,swWas=false,swT=-9,upT=-9,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
+  function setSource(s){if(s==='touch'&&con.on&&natUsed)return;if(s===source)return;source=out.source=s;body.dataset.source=s;if(s!=='touch')dropTouches();window.dispatchEvent(new CustomEvent('cl-source',{detail:s}))}
+  const nav=d=>!quiet&&window.dispatchEvent(new CustomEvent('cl-nav',{detail:d}));
 
   /* ---------- keyboard and mouse ---------- */
   const down=new Set();
@@ -135,8 +138,12 @@ export function createInput(canvas,store){
   function dead(x,y,z,o){const l=Math.hypot(x,y);if(l<z){o.x=o.y=0;return 0}const k=cl((l-z)/(.94-z));o.x=x/l*k;o.y=y/l*k;return k}
   const v={x:0,y:0};
   // In the Android app the controller is read by the app itself (Pad.java) and arrives here in the standard layout.
-  const nat=window.CopperPad&&window.CopperPad.read?window.CopperPad:null,NG={index:0,connected:true,mapping:'standard',native:true,axes:[0,0,0,0],buttons:new Array(17).fill(0)};let natOn=false,natT=0;
-  function native(dt){if(!nat)return false;natT-=dt;if(!natOn&&natT>0)return false;natT=.25;let s='';try{s=nat.read()}catch(_){}natOn=!!s;if(!s)return false;const q=s.split(','),b=+q[6]||0;for(let i=0;i<4;i++)NG.axes[i]=(+q[i]||0)/1e4;for(let i=0;i<17;i++)NG.buttons[i]=b>>i&1;NG.buttons[6]=Math.max(NG.buttons[6],q[4]/1e4);NG.buttons[7]=Math.max(NG.buttons[7],q[5]/1e4);return true}
+  const nat=window.CopperPad&&window.CopperPad.read?window.CopperPad:null,NG={index:0,connected:true,mapping:'standard',native:true,axes:[0,0,0,0],buttons:new Array(17).fill(0)};let natOn=false,natT=0,natUsed=false;
+  /** tells the screens when a controller comes or goes: window event 'cl-pad' {on,name,kind:'pad'|'other'|'touch'|'none'} */
+  const tell=d=>window.dispatchEvent(new CustomEvent('cl-pad',{detail:d}));let note=0;
+  function watch(dt){if(!nat||!nat.status||(conT-=dt)>0)return;conT=.4;let s='';try{s=nat.status()}catch(_){return}if(s===conS)return;conS=s;const q=s.split('|'),kind=q[1],name=q[2]||'Controller',was=con.on;con={on:kind==='pad',name,kind};if(con.on&&!was){setSource('pad');tell({on:true,name,kind});console.info('pad connected')}else if(kind==='other')tell({on:false,name,kind});else if(!con.on&&was){natUsed=false;if(P.idx<0&&source==='pad')setSource(matchMedia('(pointer:coarse)').matches?'touch':'key');tell({on:false,name,kind:'none'})}const t=+q[3]||0;if(t&&t!==note&&!map){note=t;tell({on:con.on,name,kind:'touch',by:t})}}
+  addEventListener('gamepadconnected',e=>{if(!nat){con={on:true,name:e.gamepad.id.replace(/\s*\(.*$/,'')||'Controller',kind:'pad'};setSource('pad');tell(con)}});addEventListener('gamepaddisconnected',()=>{if(!nat&&con.on){con={on:false,name:'',kind:'none'};tell(con)}});
+  function native(dt){if(!nat)return false;natT-=dt;if(map&&nat.raw){const r=readRaw(nat);if(r&&evalMap(map,r,NG))return natOn=true;return false}if(!natOn&&natT>0)return false;natT=.25;let s='';try{s=nat.read()}catch(_){}natOn=!!s;if(!s)return false;const q=s.split(','),b=+q[6]||0;for(let i=0;i<4;i++)NG.axes[i]=(+q[i]||0)/1e4;for(let i=0;i<17;i++)NG.buttons[i]=b>>i&1;NG.buttons[6]=Math.max(NG.buttons[6],q[4]/1e4);NG.buttons[7]=Math.max(NG.buttons[7],q[5]/1e4);return true}
   // a worn stick does not rest at zero: a small offset that stays quite still for a second is taken as its middle
   const still={x:0,y:0,t:0,ox:0,oy:0};
   function rest(x,y,dt){if(Math.abs(x-still.x)+Math.abs(y-still.y)>.006||Math.hypot(x,y)>.13){still.x=x;still.y=y;still.t=0}else if((still.t+=dt)>1){const k=1-Math.exp(-dt*4);still.ox+=(x-still.ox)*k;still.oy+=(y-still.oy)*k}}
@@ -145,8 +152,9 @@ export function createInput(canvas,store){
     let first=null,act=null;for(let i=0;i<list.length;i++){const g=list[i];if(!g||g.connected===false||g.axes.length<2||g.buttons.length<8)continue;first=first||g;if(g.index===P.idx)first=g;
       if(!act){const m=maps(g);for(const k of ['A','B','X','Y','ST','LB','RB'])if(bv(g,m[k])>.5){act=g;break}}}
     return act&&first&&first.index!==P.idx?act:first||act}
-  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;P.wx=P.wy=0;still.x=still.y=still.t=still.ox=still.oy=0;nv.dir='';nv.ok=nv.back=false;P.mag=0}
-  function readPad(dt,menu){const g=pickPad(dt);
+  function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;P.wx=P.wy=0;still.x=still.y=still.t=still.ox=still.oy=0;nv.dir='';nv.ok=nv.back=false;P.mag=0;P.sink=false}
+  if(map&&nat&&nat.capture)nat.capture(!!map.touch,true);
+  function readPad(dt,menu){watch(dt);if(quiet)return;const g=pickPad(dt);
     if(!g){if(P.idx>=0){P.idx=-1;P.ref=null;padClear();if(source==='pad'){if(!menu)forcePause=true;setSource(matchMedia('(pointer:coarse)').matches?'touch':'key')}}return}
     if(g.index!==P.idx){padClear();P.idx=g.index;P.layout='';P.neg4=false;P.neg25=P.neg45=0}
     P.ref=g;const m=maps(g);trig(g,m);const rx=P.layout==='25'?3:2,ry=P.layout==='25'?4:3;
@@ -160,7 +168,7 @@ export function createInput(canvas,store){
     let du=bv(g,m.U)>.5,dd=bv(g,m.D)>.5,dl=bv(g,m.L)>.5,dr=bv(g,m.R)>.5;
     if(g.mapping!=='standard'){if(g.axes.length>=8){dl=dl||ax(g,6)<-.5;dr=dr||ax(g,6)>.5;du=du||ax(g,7)<-.5;dd=dd||ax(g,7)>.5}}
     let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const a of ACTS)if(pad[a]){used=true;break}
-    if(used){lastPadT=now();setSource('pad')}
+    if(used){lastPadT=now();natUsed=true;setSource('pad')}P.sink=dd;
     if(menu){let d=du?'up':dd?'down':dl?'left':dr?'right':'';if(!d&&ml>.55)d=Math.abs(P.mx)>Math.abs(P.my)?P.mx>0?'right':'left':P.my>0?'up':'down';
       if(d!==nv.dir){nv.dir=d;nv.rep=.42;if(d)nav(d)}else if(d){nv.rep-=dt;if(nv.rep<=0){nv.rep=.11;nav(d)}}
       const ok=pad.jump,bk=pad.dodge||pad.pause;                                    // Start leaves the pause screen too
@@ -194,7 +202,7 @@ export function createInput(canvas,store){
     const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}out.mx=mx;out.my=my;
     const sp=get('camSpeed',1),ps=get('padSpeed',1),inv=get('invertY',false)?-1:1;
     const e=1-Math.exp(-dt/SMOOTH),tx=penX*e,ty=penY*e;penX-=tx;penY-=ty;if(Math.abs(penX)+Math.abs(penY)<1e-5)penX=penY=0;lookX+=tx;lookY+=ty;
-    const mag=Math.max(dt?cl(Math.hypot(lookX,lookY)/dt/5):0,source==='pad'?P.mag:0);lookT=mag>.012?.1:Math.max(0,lookT-dt);out.lookMag=mag;out.lookActive=lookT>0;
+    const mag=Math.max(dt?cl(Math.hypot(lookX,lookY)/dt/5):0,source==='pad'?P.mag:0);lookT=mag>.012?.1:Math.max(0,lookT-dt);out.lookMag=mag;out.sink=source==='pad'&&!!P.sink;out.lookActive=lookT>0;
     out.lx=lookX*sp+(source==='pad'?P.lx*dt*ps:0);out.ly=(lookY*sp+(source==='pad'?P.ly*dt*ps:0))*inv;lookX=lookY=0;
     for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
       const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
@@ -209,4 +217,4 @@ export function createInput(canvas,store){
       try{const p=a.playEffect?a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:s,weakMagnitude:w}):a.pulse&&a.pulse(Math.max(s,w),ms);p&&p.catch&&p.catch(()=>{})}catch(_){}}
     else if(source==='touch'&&navigator.vibrate){const p=Math.max(s,w*.6),t=now();if(p<.15||t<buzzT)return;const d=Math.round(cl(ms*p*.5,8,70));buzzT=t+d+35;try{navigator.vibrate(d)}catch(_){}}}
   applyCtx('air');setSource(matchMedia('(pointer:coarse)').matches?'touch':'key');
-  return{poll,rumble,releaseAll,context(c){if(CTX[c]&&c!==wantCtx){wantCtx=c;wantT=0}},back(){if(inMenu())nav('back');else forcePause=true},get source(){return source}}}
+  return{native:nat,get pad(){return con},get map(){return map},setMap(m){map=m;store&&store.set&&store.set('padmap',m);if(nat&&nat.capture)nat.capture(!!(m&&m.touch),!!m);releaseAll()},quiet(b){quiet=b;releaseAll()},poll,rumble,releaseAll,context(c){if(CTX[c]&&c!==wantCtx){wantCtx=c;wantT=0}},back(){if(inMenu())nav('back');else forcePause=true},get source(){return source}}}
