@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
   @Override protected void onDestroy() { pad.close(); web.destroy(); super.onDestroy(); }
 
   @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) { return pad.key(e) || super.dispatchKeyEvent(e); }
+  @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) { return pad.touch(e, Math.max(1, web.getWidth()), Math.max(1, web.getHeight())) || super.dispatchTouchEvent(e); }
   @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) { return pad.motion(e) || super.dispatchGenericMotionEvent(e); }
 
   @Override public void onBackPressed() {

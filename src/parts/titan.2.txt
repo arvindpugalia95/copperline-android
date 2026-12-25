@@ -141,7 +141,7 @@ export function createTitan(scene){
   if(!(dt>0))dt=1/240;if(dt>.05)dt=.05;X.dt=dt;X.time+=dt;const tele=X.first||pp.distanceToSquared(P.pos)>64;
   if(tele){rig.first=true;rib.fresh=true;X.lockOn[0]=X.lockOn[1]=false;X.res[0].set(0,0,0);X.res[1].set(0,0,0);X.fly=2;acc.set(0,0,0);la.copy(P.vel);X.yaw=P.yaw;X.yr=0}
   t1.copy(P.vel).sub(la).multiplyScalar(1/dt);if(t1.length()>120)t1.setLength(120);acc.lerp(t1,1-Math.exp(-7*dt));la.copy(P.vel);
-  X.yr+=(cl(angd(X.yaw,P.yaw)/dt,-7,7)-X.yr)*(1-Math.exp(-8*dt));X.yaw=P.yaw;X.guard=max(0,X.guard-dt);X.look+=(X.lookG-X.look)*(1-Math.exp(-4*dt));const kk=(r)=>1-Math.exp(-r*dt);
+  X.yr+=(cl(angd(X.yaw,P.yaw)/dt,-7,7)-X.yr)*(1-Math.exp(-8*dt));X.yaw=P.yaw;X.guard=max(0,X.guard-dt);if(P.guard>.05)X.guard=max(X.guard,.5*P.guard);X.look+=(X.lookG-X.look)*(1-Math.exp(-4*dt));const kk=(r)=>1-Math.exp(-r*dt);
   const sp=P.vel.length(),mode=P.mode,gnd=mode==='ground';X.beam+=(cl(P.beam||0)-X.beam)*kk(14);X.breath+=(cl(P.breath||0)-X.breath)*kk(12);X.brT=P.breath>.05?X.brT+dt:0;X.carry+=((P.carry?1:0)-X.carry)*kk(9);
   if(P.landT<X.lastLand-1e-6){X.landV=P.landV;X.hard=X.wasSlam||P.landV>=20?1:0;if(!X.hard)X.swV=-cl(P.landV*.020,.04,.30)*30}X.lastLand=P.landT;if(!gnd)X.wasSlam=mode==='slam';
   if(P.act){if(P.act.id!==X.actId||P.act.t<X.actT-1e-6)X.actN++;X.actT=P.act.t;X.actId=P.act.id;X.guard=P.act.id==='lift'||P.act.id==='throw'?0:1.4}else X.actId='';
