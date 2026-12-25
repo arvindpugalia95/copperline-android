@@ -28,7 +28,7 @@ export function createStore(prefix='copperline.'){
   return{get(k,d){if(mem.has(k))return mem.get(k);let v=d;try{const s=localStorage.getItem(prefix+k);if(s!==null)v=JSON.parse(s)}catch(_){v=d}mem.set(k,v);return v},
     set(k,v){mem.set(k,v);try{localStorage.setItem(prefix+k,JSON.stringify(v))}catch(_){}}}}
 
-const MODES=[['free','Free swing','The whole city, no clock','Top speed'],['fight','Dock fights','Clear the gangs, wave by wave','Best score'],['chase','Drone chase','Bring down the runaway courier drone','Best time'],['titan','Ashgar','Fly, burn, break the city','Most damage']];
+const MODES=[['free','Free swing','The whole city, no clock','Top speed'],['fight','Dock fights','Clear the gangs, wave by wave','Best score'],['chase','Drone chase','Bring down the runaway courier drone','Best time'],['titan','Ashgar','Fly, burn, break the city','Most damage'],['duel','Super villains','Five foes, harder every round','Reached']];
 const KEYNAME={RT:'Shift',LT:'Q',A:'Space',B:'C',X:'E',Y:'F',LB:'T',RB:'R',L:'WASD',R:'Mouse',L3:'Shift',R3:'V',Start:'Esc'};
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const clock=t=>{const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'0':'')+s};
@@ -125,7 +125,7 @@ export function createHud(store,actions={}){
     let first=true;unwait=()=>{const k=wait;stop();draw(k)};
     btn(fs,'Fix right stick',()=>{stop();act('padsetup',true)},'key');btn(fs,'Set up all',()=>{stop();act('padsetup')});btn(fs,'Standard buttons',()=>{stop();I.resetBind(hero);draw()});
     if(I)draw();first=false;const parts=[...c.querySelectorAll('[data-b]')],kn=[...c.querySelectorAll('.kn')];let seen=false,tt=0;
-    cancelAnimationFrame(raf);const loop=t=>{if(!now.isConnected||page!=='controls'){stop();return}raf=requestAnimationFrame(loop);const L=I.live;for(const e of parts)e.classList.toggle('lit',!!L.b[e.dataset.b]);for(const[k,b]of cells)b.classList.toggle('lit',!!L.b[k]);
+    cancelAnimationFrame(raf);const loop=t=>{if(!now.isConnected||page!=='controls'){stop();return}raf=requestAnimationFrame(loop);if(!I)return;const L=I.live;for(const e of parts)e.classList.toggle('lit',!!L.b[e.dataset.b]);for(const[k,b]of cells)b.classList.toggle('lit',!!L.b[k]);
       kn[0].style.transform=`translate(${(cl(L.lx,-1,1)*11).toFixed(1)}px,${(cl(L.ly,-1,1)*11).toFixed(1)}px)`;kn[1].style.transform=`translate(${(cl(L.rx,-1,1)*11).toFixed(1)}px,${(cl(L.ry,-1,1)*11).toFixed(1)}px)`;if(Math.hypot(L.rx,L.ry)>.5)seen=true;
       if(t-tt>300){tt=t;const n=I.pad.on?I.pad.name:'No controller connected';now.textContent=!I.pad.on?n:seen?'Right stick works':'Move the right stick. If the picture does not follow, use Fix right stick.';let s='';try{s=I.native&&I.native.info?I.native.info():''}catch(_){}tech.textContent=[I.pad.on?n:'',s,I.why?'last pause: '+I.why:''].filter(Boolean).join(' | ')}};raf=requestAnimationFrame(loop)}
   addEventListener('cl-padset',()=>{if(page==='controls'&&!tabI)tab(0)});
@@ -139,7 +139,7 @@ export function createHud(store,actions={}){
     c.innerHTML='<div class="keys">'+(i===1?TOUCH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:8px">${t[1]}</b></span><span>${t[2]}</span></p>`):KEYSL.map(t=>`<p><span>${t[0]}</span><span>${t[1]}</span></p>`)).join('')+'</div>'}
 
   /* ---------- in play: everything below writes to the DOM only when a value really changed ---------- */
-  const was={},E={hp:$('hp'),hpI:q($('hp'),'i'),obj:$('obj'),wv:$('wv'),dr:$('dr'),drI:q($('dr'),'i'),sc:$('sc'),cb:$('cb'),cbN:q($('cb'),'b'),cbS:q($('cb'),'span'),sag:q($('sp'),'path'),sp:$('sp').querySelectorAll('b'),an:$('an'),zp:$('zp'),zpL:q($('zp'),'span'),tg:$('tg'),tgA:q($('tg'),'svg'),tgD:q($('tg'),'span'),al:$('al'),dm:$('dm'),dmN:q($('dm'),'b'),lk:$('lk'),lkC:[...$('lk').querySelectorAll('.c')],lkH:q($('lk'),'.h'),lkB:q($('lk'),'.h .b'),lkF:q($('lk'),'.h .f'),cr:$('cr'),crF:q($('cr'),'.fg'),crH:q($('cr'),'.hr'),crP:q($('cr'),'p'),hud:$('hud'),dg:$('dg'),dgO:q($('dg'),'.out'),dgL:q($('dg'),'.plate')};
+  const was={},E={hp:$('hp'),hpI:q($('hp'),'i'),obj:$('obj'),wv:$('wv'),dr:$('dr'),drI:q($('dr'),'i'),drA:q($('dr'),'u'),drS:q($('dr'),'span'),drR:q($('dr'),'em'),sc:$('sc'),cb:$('cb'),cbN:q($('cb'),'b'),cbS:q($('cb'),'span'),sag:q($('sp'),'path'),sp:$('sp').querySelectorAll('b'),an:$('an'),zp:$('zp'),zpL:q($('zp'),'span'),tg:$('tg'),tgA:q($('tg'),'svg'),tgD:q($('tg'),'span'),al:$('al'),dm:$('dm'),dmN:q($('dm'),'b'),lk:$('lk'),lkC:[...$('lk').querySelectorAll('.c')],lkH:q($('lk'),'.h'),lkB:q($('lk'),'.h .b'),lkF:q($('lk'),'.h .f'),cr:$('cr'),crF:q($('cr'),'.fg'),crH:q($('cr'),'.hr'),crP:q($('cr'),'p'),hud:$('hud'),dg:$('dg'),dgO:q($('dg'),'.out'),dgL:q($('dg'),'.plate')};
   const ch=(k,v)=>was[k]!==v&&((was[k]=v),true),vis=(k,e,on)=>{if(ch('v'+k,on))e.toggleAttribute('hidden',!on)};
   function put(k,e,x,y){x=Math.round(x*2)/2;y=Math.round(y*2)/2;if(was['x'+k]!==x||was['y'+k]!==y){was['x'+k]=x;was['y'+k]=y;e.style.transform='translate('+x+'px,'+y+'px)'}}
   const bump=e=>{if(e.animate)e.animate([{transform:'scale(1.22)'},{transform:'scale(1)'}],{duration:170,easing:'ease-out'})};
@@ -148,7 +148,7 @@ export function createHud(store,actions={}){
   E.al.insertAdjacentHTML('beforeend',BELL.repeat(5));const bells=[...E.al.querySelectorAll('svg')];let dmShown=0;
   function titan(d,on){
     const al=on?cl(Math.round(d.alert||0),0,5):0;vis('al',E.al,al>0);if(ch('al',al)){const up=al>(was.alP||0);bells.forEach((b,i)=>{b.classList.toggle('lit',i<al);if(up&&i>=(was.alP||0)&&i<al)bump(b)});E.al.classList.toggle('max',al===5);was.alP=al}
-    vis('dm',E.dm,on);if(on){const t=Math.max(0,Math.round(d.damage||0));if(t<dmShown||t-dmShown<20)dmShown=t;else dmShown+=Math.ceil((t-dmShown)*.2);if(ch('dm',dmShown))E.dmN.textContent=dmShown.toLocaleString('en-US')}
+    const dmOn=on&&d.damage!=null;vis('dm',E.dm,dmOn);if(dmOn){const t=Math.max(0,Math.round(d.damage||0));if(t<dmShown||t-dmShown<20)dmShown=t;else dmShown+=Math.ceil((t-dmShown)*.2);if(ch('dm',dmShown))E.dmN.textContent=dmShown.toLocaleString('en-US')}
     const c=on?d.cross:null;vis('cr',E.cr,!!c);if(c){const h=Math.round(cl(c.heat==null?d.heat||0:c.heat)*50)/50,ov=c.over==null?h>=.97:!!c.over;if(ch('ht',h)){E.crF.setAttribute('stroke-dasharray',(h*75).toFixed(1)+' 100');E.cr.classList.toggle('warm',h>.6)}
       vis('hr',E.crH,h>0);if(ch('ov',ov))E.cr.classList.toggle('over',ov);if(ch('hot',!!c.hot))E.cr.classList.toggle('hot',!!c.hot);vis('crP',E.crP,!!d.carry&&src()!=='touch')}
     if(ch('ca',on&&!!d.carry))window.dispatchEvent(new CustomEvent('cl-carry',{detail:was.ca}))}
@@ -164,7 +164,7 @@ export function createHud(store,actions={}){
     const hp=Math.round(cl(d.hp==null?100:d.hp,0,100));vis('hp',E.hp,d.mode!=='free'||hp<100);if(ch('hp',hp)){E.hpI.style.transform='scaleX('+hp/100+')';E.hp.classList.toggle('low',hp<=30)}
     const ob=d.objective||'';if(ch('ob',ob)){E.obj.hidden=!ob;E.obj.textContent=ob}
     const w=d.wave||0,f=d.foes==null?-1:d.foes;vis('wv',E.wv,w>0);if(w>0&&(ch('w',w)|ch('f',f))){E.wv.textContent='';E.wv.append(mk('b','','Wave '+w));if(f>=0)E.wv.append(mk('span','',f===0?'All down':f+' left'))}
-    const dh=d.droneHp==null?-1:Math.round(cl(d.droneHp)*100);vis('dr',E.dr,dh>=0);if(dh>=0&&ch('dh',dh))E.drI.style.transform='scaleX('+dh/100+')';
+    const dh=d.droneHp==null?-1:Math.round(cl(d.droneHp)*100);const bs=d.boss||null;vis('dr',E.dr,dh>=0||!!bs);if(ch('bn',bs?bs.name+(bs.froz?'!':''):'')){E.dr.classList.toggle('boss',!!bs);E.drS.textContent=bs?bs.name+(bs.froz?', frozen':''):'Drone'}if(bs){const q=Math.round(bs.hp*200);if(ch('dh',q))E.drI.style.transform='scaleX('+q/200+')';const m=Math.round(bs.arm*50);if(ch('ba',m)){E.drA.hidden=!m;E.drA.style.transform='scaleX('+m/50+')'}if(ch('rn',d.round))E.drR.textContent='Round '+d.round}else if(dh>=0&&ch('dh',dh))E.drI.style.transform='scaleX('+dh/100+')';
     const sc=T||d.score==null||d.mode==='free'&&!d.score?-1:Math.round(d.score),tm=T||d.time==null||d.mode==='free'?-1:Math.floor(d.time);vis('sc',E.sc,sc>=0||tm>=0);
     if(ch('sc',sc)|ch('tm',tm)){E.sc.textContent='';if(tm>=0){const e=mk('div');e.append(mk('span','','Time'),mk('b','',clock(tm)));E.sc.append(e)}if(sc>=0){const e=mk('div');e.append(mk('span','','Score'),mk('b','',sc.toLocaleString('en')));E.sc.append(e)}}
     const co=d.combo>1?d.combo|0:0;vis('cb',E.cb,co>0);if(co&&ch('co',co)){const up=co>(was.coP||0);was.coP=co;E.cbN.textContent=co;if(up)bump(E.cb)}else if(!co)was.coP=0,was.co=0;
@@ -187,7 +187,7 @@ export function createHud(store,actions={}){
 
   function results(d={}){const s=$('results'),r=q(s,'.rt');q(s,'h2').textContent=d.title||(d.win===false?d.mode==='titan'?'Ashgar falls':'Not this time':d.mode==='chase'?'Drone down':d.mode==='fight'?'Docks cleared':d.mode==='titan'?'The city lies open':'Run complete');r.textContent='';
     for(const o of d.rows||[]){const e=mk('div');e.append(mk('span','',o.label),mk('b','',o.value));r.append(e)}
-    if(d.best&&best(d.mode,d.best.value,d.best.text,d.best.better))r.append(mk('div','best','New best'));r.classList.toggle('many',r.children.length>4);r.hidden=!r.children.length}
+    if(d.best&&best(d.mode,d.best.value,d.best.text,d.best.better))r.append(mk('div','best','New best'));r.classList.toggle('many',r.children.length>4);{const b=s.querySelector('[data-do=first]');b.hidden=d.mode!=='duel';if(d.mode==='duel')b.setAttribute('data-nav','');else b.removeAttribute('data-nav')}r.hidden=!r.children.length}
   function screen(n,d){busy=false;if(d&&d.mode&&d.mode!==mode){mode=d.mode;glyphs()}const p=cur;cur=n;body.dataset.screen=n;
     if(n==='loading'){show('loading');const f=d&&d.progress||0;q($('loading'),'.fill').style.strokeDashoffset=1-cl(f);if(d&&d.text)$('ldt').textContent=d.text;return}
     if(n==='play'){show('play');if(p!=='pause'){toast('');hint()}return}
