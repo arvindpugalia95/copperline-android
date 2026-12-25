@@ -56,9 +56,17 @@ public class MainActivity extends Activity {
       }
       @Override public void onPageFinished(WebView v, String url) { Log.i("Copperline", "page ready"); }
     });
+    web.setOnCapturedPointerListener((v, e) -> pad.captured(e));
+    pad.onPlaying = this::pointer;
     setContentView(web);
     web.loadUrl("file:///android_asset/index.html");
     web.requestFocus();
+  }
+
+  /** While the game is played, a controller that also is a mouse must not push a pointer about. */
+  private void pointer() {
+    boolean want = pad.wantsPointer() && pad.isPlaying() && hasWindowFocus();
+    if (want && !web.hasPointerCapture()) web.requestPointerCapture(); else if (!want && web.hasPointerCapture()) web.releasePointerCapture();
   }
 
   private void hideBars() {
@@ -76,7 +84,7 @@ public class MainActivity extends Activity {
     }
   }
 
-  @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) hideBars(); else pad.release(); }
+  @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) { hideBars(); pointer(); } else pad.release(); }
   @Override protected void onPause() { pad.release(); web.onPause(); super.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); hideBars(); }
   @Override protected void onDestroy() { pad.close(); web.destroy(); super.onDestroy(); }
@@ -86,6 +94,7 @@ public class MainActivity extends Activity {
   @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) { return pad.motion(e) || super.dispatchGenericMotionEvent(e); }
 
   @Override public void onBackPressed() {
+    if (android.os.SystemClock.uptimeMillis() - pad.lastEvent < 700) { Log.i("Copperline", "back from the controller ignored"); return; }
     web.evaluateJavascript("window.onAppBack?window.onAppBack():1", r -> { if ("1".equals(r)) finish(); });
   }
 }
