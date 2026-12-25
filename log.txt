@@ -1,0 +1,24 @@
+12-25 12:46:03.953  5657  5657 I Copperline: page ready
+12-25 12:46:05.488  5657  5657 I Copperline: LOG depth step off 0,0,255,255 0 @4213
+12-25 12:46:05.777  5657  5657 I Copperline: LOG ready @4312
+12-25 12:46:27.108  5657  5657 I Copperline: LOG start free @4312
+12-25 12:46:27.345  5657  5657 I Copperline: LOG quality step 5 @4213
+12-25 12:47:55.514  5657  5657 I Copperline: LOG start duel @4312
+12-25 12:49:23.540  5657  5657 I Copperline: LOG start titan @4312
+12-25 12:46:03.953  5657  5657 I Copperline: page ready
+12-25 12:46:05.488  5657  5657 I Copperline: LOG depth step off 0,0,255,255 0 @4213
+12-25 12:46:05.777  5657  5657 I Copperline: LOG ready @4312
+12-25 12:46:27.108  5657  5657 I Copperline: LOG start free @4312
+12-25 12:46:27.345  5657  5657 I Copperline: LOG quality step 5 @4213
+12-25 12:47:55.514  5657  5657 I Copperline: LOG start duel @4312
+12-25 12:49:23.540  5657  5657 I Copperline: LOG start titan @4312
+12-25 12:50:34.937  5657  5657 I Copperline: controller 1|pad|Xbox Wireless Controller
+12-25 12:50:35.167  5657  5657 I Copperline: LOG pad connected @4186
+12-25 12:50:41.670  5657  5657 I Copperline: pad Xbox Wireless Controller right=AXIS_Z/AXIS_RZ triggers=AXIS_LTRIGGER/AXIS_RTRIGGER
+12-25 12:50:47.469  5657  5657 I Copperline: LOG pad look native @4186
+12-25 12:51:08.505  5657  5657 I Copperline: pad Generic Gamepad right=AXIS_RX/AXIS_RY triggers=AXIS_Z/AXIS_RZ
+12-25 12:51:08.505  5657  5657 I Copperline: pad Generic Gamepad right=AXIS_Z/AXIS_RZ triggers=AXIS_RX/AXIS_RY
+12-25 12:51:15.801  5657  5657 I Copperline: LOG pad look mouse @4186
+12-25 12:51:31.464  5657  5657 I Copperline: controller 2|none|
+12-25 12:51:31.464  5657  5657 I Copperline: pad gone
+12-25 12:51:31.464  5657  5657 I Copperline: pad gone

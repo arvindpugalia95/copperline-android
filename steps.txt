@@ -1,0 +1,7 @@
++ timeout 90 /usr/local/lib/android/sdk/platform-tools/adb shell am start -W -n com.arvind.copperline/.MainActivity Starting: Intent { cmp=com.arvind.copperline/.MainActivity } Status: ok LaunchState: COLD Activity: com.arvind.copperline/.MainActivity TotalTime: 1784 WaitTime: 1789 Complete 12:45:41 opened
+12:46:08 ready after 6 rounds
+           TOTAL PSS:    87039            TOTAL RSS:   244868      TOTAL SWAP (KB):        0
+12:46:26 menu drawn after 2 tries
+12-25 12:46:05.488  5657  5657 I Copperline: LOG depth step off 0,0,255,255 0 @4213
+12:49:00 villains started
+12:51:33 right stick reached the game
