@@ -62,13 +62,20 @@ const gain=v=>.55+1.2*v*v/(v*v+.81),SMOOTH=.02,TAP=.24,TAP2=.32;
 // Right stick: YAW and PITCH in radians a second at full tilt. Small tilts are fine (CURVE), holding the edge speeds the turn up by EDGE, EASE takes the jerk out of start and stop.
 const LOOK_PX=.0056,MOUSE_PX=.0023,YAW=3.3,PITCH=2.4,STICK=52,EDGE=.7,EASE=.030,STOP=.010,CURVE=l=>.42*l+.58*l*l;
 
+const axesOf=m=>['rx','ry'].map(k=>m&&m[k]&&m[k].a!==undefined?m[k].a:-1);
 export function createInput(canvas,store){
   const out={mx:0,my:0,lx:0,ly:0,swing:false,jump:false,jumpP:false,jumpR:false,zipP:false,attackP:false,heavyP:false,dodgeP:false,dive:false,sink:false,trick:false,reel:false,zip:false,reelP:false,sprint:false,lookActive:false,lookMag:0,boostLock:false,resetP:false,pauseP:false,source:'key'};
   const body=document.body,get=(k,d)=>store&&store.get?store.get(k,d):d,inMenu=()=>!!body.dataset.screen&&body.dataset.screen!=='play';
   const zero=()=>Object.fromEntries(ACTS.map(a=>[a,false]));
   const key=zero(),tap=zero(),tch=zero(),pad=zero(),prev=zero(),block=zero();
-  let source='',quiet=false,con={on:false,name:'',kind:'none'},conT=0,conS='',map=get('padmap',null),lookX=0,lookY=0,penX=0,penY=0,lookT=0,clock=0,latch=false,swWas=false,swT=-9,upT=-9,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
+  let source='',quiet=false,con={on:false,name:'',kind:'none'},conT=0,conS='',map=get('padmap2',null),lookX=0,lookY=0,penX=0,penY=0,lookT=0,clock=0,latch=false,swWas=false,swT=-9,upT=-9,sprintOn=false,sprintIdle=0,forcePause=false,lastMenu=inMenu(),lastPadT=-1e9;
   function setSource(s){if(s==='touch'&&con.on&&natUsed)return;if(s===source)return;source=out.source=s;body.dataset.source=s;if(s!=='touch')dropTouches();window.dispatchEvent(new CustomEvent('cl-source',{detail:s}))}
+  // ---- which button does what. Kept apart for the two heroes; the menus always use A, B and Start.
+  const BINDS={swing:'RT',zip:'LT',jump:'A',dodge:'B',attack:'X',heavy:'Y',trick:'LB',reel:'RB',sprintT:'L3',reset:'R3'},loadB=h=>({...BINDS,...get('bind.'+h,{})}),bind={ashgar:loadB('ashgar'),calder:loadB('calder')},CAN=Object.values(BINDS);
+  let listen=null,why='';const live={on:false,lx:0,ly:0,rx:0,ry:0,b:{}},nb={ok:true,back:true};
+  /** puts an action on a button; the action that was there takes the old one */
+  function rebind(h,a,btn){const B=bind[h],o=Object.keys(B).find(k=>B[k]===btn);if(o&&o!==a)B[o]=B[a];B[a]=btn;store&&store.set&&store.set('bind.'+h,B);releaseAll()}
+  function resetBind(h){bind[h]={...BINDS};store&&store.set&&store.set('bind.'+h,{});releaseAll()}
   const nav=d=>!quiet&&window.dispatchEvent(new CustomEvent('cl-nav',{detail:d}));
 
   /* ---------- keyboard and mouse ---------- */
@@ -143,22 +150,33 @@ export function createInput(canvas,store){
   const tell=d=>window.dispatchEvent(new CustomEvent('cl-pad',{detail:d}));let note=0;
   function watch(dt){if(!nat||!nat.status||(conT-=dt)>0)return;conT=.4;let s='';try{s=nat.status()}catch(_){return}if(s===conS)return;conS=s;const q=s.split('|'),kind=q[1],name=q[2]||'Controller',was=con.on;con={on:kind==='pad',name,kind};if(con.on&&!was){setSource('pad');tell({on:true,name,kind});console.info('pad connected')}else if(kind==='other')tell({on:false,name,kind});else if(!con.on&&was){natUsed=false;if(P.idx<0&&source==='pad')setSource(matchMedia('(pointer:coarse)').matches?'touch':'key');tell({on:false,name,kind:'none'})}const t=+q[3]||0;if(t&&t!==note&&!map){note=t;tell({on:con.on,name,kind:'touch',by:t})}}
   addEventListener('gamepadconnected',e=>{if(!nat){con={on:true,name:e.gamepad.id.replace(/\s*\(.*$/,'')||'Controller',kind:'pad'};setSource('pad');tell(con)}});addEventListener('gamepaddisconnected',()=>{if(!nat&&con.on){con={on:false,name:'',kind:'none'};tell(con)}});
-  function native(dt){if(!nat)return false;natT-=dt;if(map&&nat.raw){const r=readRaw(nat);if(r&&evalMap(map,r,NG))return natOn=true;return false}if(!natOn&&natT>0)return false;natT=.25;let s='';try{s=nat.read()}catch(_){}natOn=!!s;if(!s)return false;const q=s.split(','),b=+q[6]||0;for(let i=0;i<4;i++)NG.axes[i]=(+q[i]||0)/1e4;for(let i=0;i<17;i++)NG.buttons[i]=b>>i&1;NG.buttons[6]=Math.max(NG.buttons[6],q[4]/1e4);NG.buttons[7]=Math.max(NG.buttons[7],q[5]/1e4);return true}
+  // Key codes that the app turns into standard buttons: when the player says such a key belongs to the right stick, it must not press its button as well.
+  const KEYBIT={96:0,97:1,99:2,100:3,102:4,103:5,104:6,105:7,109:8,108:9,82:9,106:10,107:11,19:12,20:13,21:14,22:15};
+  let mdx=0,mdy=0;
+  function native(dt){if(!nat)return false;natT-=dt;if(!natOn&&natT>0&&!map)return false;natT=.25;let s='';try{s=nat.read()}catch(_){}natOn=!!s;
+    if(s){const q=s.split(','),b=+q[6]||0;for(let i=0;i<4;i++)NG.axes[i]=(+q[i]||0)/1e4;for(let i=0;i<17;i++)NG.buttons[i]=b>>i&1;NG.buttons[6]=Math.max(NG.buttons[6],q[4]/1e4);NG.buttons[7]=Math.max(NG.buttons[7],q[5]/1e4);mdx+=(+q[7]||0)/10;mdy+=(+q[8]||0)/10}else{NG.axes.fill(0);NG.buttons.fill(0)}
+    if(map&&nat.raw){const r=readRaw(nat);if(r){for(const k of['rx','ry','rxn','ryn']){const m=map[k];if(m&&m.k!==undefined&&KEYBIT[m.k]!==undefined)NG.buttons[KEYBIT[m.k]]=0}evalMap(map,r,NG);return natOn=true}}
+    else if(note&&nat.raw){const r=readRaw(nat);if(r&&r.t.length){touchSticks(r.t);return natOn=true}}
+    return natOn}
+  // A controller whose sticks come as screen touches: a drag that starts on the left half is the left stick, on the right half the right stick.
+  function touchSticks(T){for(const t of T){const dx=(t.x-t.sx)/.065,dy=(t.y-t.sy)*innerHeight/innerWidth/.065;if(Math.hypot(dx,dy)<.2)continue;const i=t.sx<.5?0:2;if(Math.hypot(dx,dy)>Math.hypot(NG.axes[i],NG.axes[i+1])){NG.axes[i]=cl(dx,-1,1);NG.axes[i+1]=cl(dy,-1,1)}}}
   // a worn stick does not rest at zero: a small offset that stays quite still for a second is taken as its middle
   const still={x:0,y:0,t:0,ox:0,oy:0};
   function rest(x,y,dt){if(Math.abs(x-still.x)+Math.abs(y-still.y)>.006||Math.hypot(x,y)>.13){still.x=x;still.y=y;still.t=0}else if((still.t+=dt)>1){const k=1-Math.exp(-dt*4);still.ox+=(x-still.ox)*k;still.oy+=(y-still.oy)*k}}
   let looked=0;
-  function pickPad(dt){if(native(dt))return NG;if(nat&&P.ref===NG)return null;let list;try{list=navigator.getGamepads?navigator.getGamepads():[]}catch(_){return null}
+  function pickPad(dt){if(native(dt))return NG;if(nat&&P.ref===NG){if(con.on&&P.idx>=0){NG.axes.fill(0);NG.buttons.fill(0);return NG}return null}let list;try{list=navigator.getGamepads?navigator.getGamepads():[]}catch(_){return null}
     let first=null,act=null;for(let i=0;i<list.length;i++){const g=list[i];if(!g||g.connected===false||g.axes.length<2||g.buttons.length<8)continue;first=first||g;if(g.index===P.idx)first=g;
       if(!act){const m=maps(g);for(const k of ['A','B','X','Y','ST','LB','RB'])if(bv(g,m[k])>.5){act=g;break}}}
     return act&&first&&first.index!==P.idx?act:first||act}
   function padClear(){for(const a of ACTS)pad[a]=false;P.mx=P.my=P.lx=P.ly=0;P.lt=P.rt=false;P.push=0;P.wx=P.wy=0;still.x=still.y=still.t=still.ox=still.oy=0;nv.dir='';nv.ok=nv.back=false;P.mag=0;P.sink=false}
   if(map&&nat&&nat.capture)nat.capture(!!map.touch,true);
-  function readPad(dt,menu){watch(dt);if(quiet)return;const g=pickPad(dt);
-    if(!g){if(P.idx>=0){P.idx=-1;P.ref=null;padClear();if(source==='pad'){if(!menu)forcePause=true;setSource(matchMedia('(pointer:coarse)').matches?'touch':'key')}}return}
+  function readPad(dt,menu){watch(dt);if(quiet&&!listen)return;const g=pickPad(dt);live.on=!!g;
+    if(!g){if(P.idx>=0){P.idx=-1;P.ref=null;padClear();if(source==='pad'){if(!menu){forcePause=true;why='controller lost'}setSource(matchMedia('(pointer:coarse)').matches?'touch':'key')}}return}
     if(g.index!==P.idx){padClear();P.idx=g.index;P.layout='';P.neg4=false;P.neg25=P.neg45=0}
     P.ref=g;const m=maps(g);trig(g,m);const rx=P.layout==='25'?3:2,ry=P.layout==='25'?4:3;
-    pad.swing=P.rt;pad.zip=P.lt;pad.jump=bv(g,m.A)>.5;pad.dodge=bv(g,m.B)>.5;pad.attack=bv(g,m.X)>.5;pad.heavy=bv(g,m.Y)>.5;pad.trick=bv(g,m.LB)>.5;pad.reel=bv(g,m.RB)>.5;pad.sprintT=bv(g,m.L3)>.5;pad.reset=bv(g,m.R3)>.5;pad.pause=bv(g,m.ST)>.5;
+    const D=live.b;for(const k of['A','B','X','Y','LB','RB','L3','R3','ST','U','D','L','R'])D[k]=bv(g,m[k])>.5;D.RT=P.rt;D.LT=P.lt;live.lx=ax(g,0);live.ly=ax(g,1);live.rx=ax(g,rx);live.ry=ax(g,ry);
+    if(quiet){if(listen){const k=CAN.find(k=>D[k]);if(!k)listen.free=true;else if(listen.free){const f=listen.cb;listen=null;quiet=false;releaseAll();f(k)}}return}
+    {const B=bind[(wantCtx[0]==='t')?'ashgar':'calder'];for(const a in B)pad[a]=!!D[B[a]];pad.pause=D.ST}
     let ml=dead(ax(g,0),ax(g,1),.16,v);P.mx=v.x;P.my=-v.y;
     const Rx=ax(g,rx),Ry=ax(g,ry);rest(Rx,Ry,dt);const ll=dead(Rx-still.ox,Ry-still.oy,cl(get('padDead',.1),.04,.35),v);
     {const a=Math.abs(v.x),b=Math.abs(v.y),m=.09*Math.max(a,b);if(a<b)v.x=Math.sign(v.x)*Math.max(0,a-m)/.91;else v.y=Math.sign(v.y)*Math.max(0,b-m)/.91}   // a sideways turn stays level although no thumb is quite straight
@@ -167,12 +185,12 @@ export function createInput(canvas,store){
     if(!menu&&looked>=0&&(looked+=Math.abs(P.lx)*dt)>1){looked=-1;console.info('pad look'+(g===NG?' native':''))}
     let du=bv(g,m.U)>.5,dd=bv(g,m.D)>.5,dl=bv(g,m.L)>.5,dr=bv(g,m.R)>.5;
     if(g.mapping!=='standard'){if(g.axes.length>=8){dl=dl||ax(g,6)<-.5;dr=dr||ax(g,6)>.5;du=du||ax(g,7)<-.5;dd=dd||ax(g,7)>.5}}
-    let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const a of ACTS)if(pad[a]){used=true;break}
-    if(used){lastPadT=now();natUsed=true;setSource('pad')}P.sink=dd;
+    let used=du||dd||dl||dr||ml>.25||ll>.25;if(!used)for(const k in D)if(D[k]){used=true;break}
+    if(mdx||mdy)used=true;if(used){lastPadT=now();natUsed=true;setSource('pad')}P.sink=dd;
     if(menu){let d=du?'up':dd?'down':dl?'left':dr?'right':'';if(!d&&ml>.55)d=Math.abs(P.mx)>Math.abs(P.my)?P.mx>0?'right':'left':P.my>0?'up':'down';
       if(d!==nv.dir){nv.dir=d;nv.rep=.42;if(d)nav(d)}else if(d){nv.rep-=dt;if(nv.rep<=0){nv.rep=.11;nav(d)}}
-      const ok=pad.jump,bk=pad.dodge||pad.pause;                                    // Start leaves the pause screen too
-      if(ok&&!nv.ok&&!block.jump)nav('ok');if(bk&&!nv.back&&!block.dodge&&!block.pause)nav('back');nv.ok=ok;nv.back=bk}
+      const ok=D.A,bk=D.B||D.ST;if(!ok)nb.ok=false;if(!bk)nb.back=false;                                    // Start leaves the pause screen too
+      if(ok&&!nv.ok&&!nb.ok)nav('ok');if(bk&&!nv.back&&!nb.back)nav('back');nv.ok=ok;nv.back=bk}
     else nv.dir=''}
 
   function setLatch(b){if(b===latch)return;latch=b;slots[0].el.classList.toggle('lock',b);if(b)body.dataset.boost='lock';else delete body.dataset.boost}
@@ -182,23 +200,26 @@ export function createInput(canvas,store){
     if(on&&!swWas){if(latch){unlatch();swT=-9}else swT=clock;if(clock-upT>TAP2)upT=-9}
     else if(!on&&swWas){if(clock-swT<TAP){if(upT>-9)setLatch(true);upT=latch?-9:clock}else upT=-9}
     swWas=on;return on||latch}
-  function releaseAll(){down.clear();mouseL=mouseR=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=penX=penY=lookT=0;sprintOn=false;P.push=0;unlatch();swWas=false;swT=upT=-9;
+  function releaseAll(){nb.ok=nb.back=true;down.clear();mouseL=mouseR=false;dropTouches();for(const a of ACTS){key[a]=tap[a]=prev[a]=false;block[a]=true}lookX=lookY=penX=penY=lookT=0;sprintOn=false;P.push=0;unlatch();swWas=false;swT=upT=-9;
     for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false}
   addEventListener('blur',releaseAll);addEventListener('pagehide',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
   addEventListener('orientationchange',dropTouches);
-  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){mouseL=mouseR=false;if(!inMenu()&&source==='key'&&lastLock)forcePause=true}lastLock=document.pointerLockElement===canvas});let lastLock=false;
+  document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement!==canvas){mouseL=mouseR=false;if(!inMenu()&&source==='key'&&lastLock&&!con.on)forcePause=true}lastLock=document.pointerLockElement===canvas});let lastLock=false;
 
+  const ps_=()=>get('padSpeed',1)/Math.max(.1,get('camSpeed',1));let wasPlay=null,moused=0;
   function poll(dt){
     dt=cl(dt||0,0,.1);const menu=inMenu();
+    {const pl=!menu&&!quiet&&con.kind!=='none';if(pl!==wasPlay){wasPlay=pl;if(nat&&nat.playing)nat.playing(pl);if(nat&&nat.capture)nat.capture(pl||!!(map&&map.touch),!!map)}}
     if(menu!==lastMenu){lastMenu=menu;releaseAll();if(menu&&document.pointerLockElement)document.exitPointerLock()}
     readPad(dt,menu);
-    if(menu){for(const a of ACTS){if(!pad[a])block[a]=false;tap[a]=prev[a]=false}for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false;lookX=lookY=penX=penY=0;forcePause=false;return out}
+    if(menu){for(const a of ACTS){if(!pad[a])block[a]=false;tap[a]=prev[a]=false}for(const k in out)if(k!=='source')out[k]=typeof out[k]==='number'?0:false;lookX=lookY=penX=penY=mdx=mdy=0;forcePause=false;return out}
     clock+=dt;
     if(wantCtx!==ctx&&(wantT+=dt)>.12)applyCtx(wantCtx);
     for(const a of ACTS)key[a]=false;key.swing=mouseL;key.zip=mouseR;for(const c of down){const a=KEYS[c];if(a)key[a]=true}
     let mx=0,my=0;const k=(a,b)=>down.has(a)||down.has(b)?1:0;mx=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft');my=k('KeyW','ArrowUp')-k('KeyS','ArrowDown');
     if(stick){const l=dead((stick.x-stick.sx)/STICK,(stick.y-stick.sy)/STICK,.14,v);if(l){mx+=v.x;my-=v.y}}
     if(source==='pad'){mx+=P.mx;my+=P.my}
+    if(mdx||mdy){const k=.0040*ps_();lookX+=mdx*k;lookY-=mdy*k*.8;if(moused>=0&&(moused+=Math.abs(mdx*k))>.5){moused=-1;console.info('pad look mouse')}mdx=mdy=0}   // a right stick that is a mouse
     const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}out.mx=mx;out.my=my;
     const sp=get('camSpeed',1),ps=get('padSpeed',1),inv=get('invertY',false)?-1:1;
     const e=1-Math.exp(-dt/SMOOTH),tx=penX*e,ty=penY*e;penX-=tx;penY-=ty;if(Math.abs(penX)+Math.abs(penY)<1e-5)penX=penY=0;lookX+=tx;lookY+=ty;
@@ -207,7 +228,7 @@ export function createInput(canvas,store){
     for(const a of ACTS){const phys=pad[a];if(!phys)block[a]=false;const on=(phys&&!block[a])||tch[a]||key[a]||tap[a];tap[a]=false;
       const p=on&&!prev[a],r=!on&&prev[a];prev[a]=on;
       switch(a){case 'swing':out.swing=boost(on);out.boostLock=latch;break;case 'jump':out.jump=on;out.jumpP=p;out.jumpR=r;break;case 'zip':out.zip=on;out.zipP=p;break;case 'attack':out.attackP=p;break;case 'heavy':out.heavyP=p;break;
-        case 'dodge':out.dive=on;out.dodgeP=p;break;case 'trick':out.trick=on;break;case 'reel':out.reel=on;out.reelP=p;break;case 'sprintT':if(p)sprintOn=!sprintOn;break;case 'reset':out.resetP=p;break;case 'pause':out.pauseP=p}}
+        case 'dodge':out.dive=on;out.dodgeP=p;break;case 'trick':out.trick=on;break;case 'reel':out.reel=on;out.reelP=p;break;case 'sprintT':if(p)sprintOn=!sprintOn;break;case 'reset':out.resetP=p;break;case 'pause':out.pauseP=p;if(p)why=phys?'Start button':'keyboard or screen'}}
     sprintIdle=ml<.2?sprintIdle+dt:0;if(sprintIdle>.35)sprintOn=false;out.sprint=sprintOn||out.swing;
     if(forcePause){out.pauseP=true;forcePause=false}
     return out}
@@ -217,4 +238,5 @@ export function createInput(canvas,store){
       try{const p=a.playEffect?a.playEffect('dual-rumble',{startDelay:0,duration:ms,strongMagnitude:s,weakMagnitude:w}):a.pulse&&a.pulse(Math.max(s,w),ms);p&&p.catch&&p.catch(()=>{})}catch(_){}}
     else if(source==='touch'&&navigator.vibrate){const p=Math.max(s,w*.6),t=now();if(p<.15||t<buzzT)return;const d=Math.round(cl(ms*p*.5,8,70));buzzT=t+d+35;try{navigator.vibrate(d)}catch(_){}}}
   applyCtx('air');setSource(matchMedia('(pointer:coarse)').matches?'touch':'key');
-  return{native:nat,get pad(){return con},get map(){return map},setMap(m){map=m;store&&store.set&&store.set('padmap',m);if(nat&&nat.capture)nat.capture(!!(m&&m.touch),!!m);releaseAll()},quiet(b){quiet=b;releaseAll()},poll,rumble,releaseAll,context(c){if(CTX[c]&&c!==wantCtx){wantCtx=c;wantT=0}},back(){if(inMenu())nav('back');else forcePause=true},get source(){return source}}}
+  if(map&&nat&&nat.mute)nat.mute(...axesOf(map));
+  return{native:nat,live,bind,rebind,resetBind,BINDS,get why(){return why},set why(w){why=w},listen(cb){listen=cb?{cb,free:false}:null;quiet=!!cb;releaseAll()},get pad(){return con},get map(){return map},setMap(m){map=m;if(nat&&nat.mute)nat.mute(...axesOf(m));store&&store.set&&store.set('padmap2',m);if(nat&&nat.capture)nat.capture(!!(m&&m.touch),!!m);releaseAll()},quiet(b){quiet=b;releaseAll()},poll,rumble,releaseAll,context(c){if(CTX[c]&&c!==wantCtx){wantCtx=c;wantT=0}},back(){if(inMenu())nav('back');else{forcePause=true;why='Back'}},get source(){return source}}}
