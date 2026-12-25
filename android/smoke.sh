@@ -25,12 +25,13 @@ from PIL import Image,ImageStat
 bad=0
 for f in sys.argv[1:]:
     m=Image.open(f).convert('L');w,h=m.size
-    v=ImageStat.Stat(m.crop((int(w*.5),int(h*.2),int(w*.75),int(h*.5)))).stddev[0]
+    box=(.5,.55,.95,.9) if 'menu' in f else (.5,.2,.75,.5)
+    v=ImageStat.Stat(m.crop((int(w*box[0]),int(h*box[1]),int(w*box[2]),int(h*box[3])))).stddev[0]
     print(f,m.size,'detail',round(v,1));bad|=v<3
 sys.exit(int(bad))
 P
 wait_ready
-for i in $(seq 20); do sleep 8; shot 1-menu; python3 /tmp/drawn.py shots/1-menu.png && break; done
+for i in $(seq 20); do sleep 8; shot 1-menu; python3 /tmp/drawn.py shots/1-menu.png && break; done; note "menu drawn after $i tries"; adb logcat -d -s Copperline | grep -i 'depth step\|error\|GL' | head >> shots/steps.txt; python3 /tmp/drawn.py shots/1-menu.png || { keep_=1; adb logcat -d | grep -i 'copperline\|chromium\|GL' | tail -80 >> shots/steps.txt; echo 'menu stays black'; exit 1; }
 W=915; H=412
 hold(){ adb shell input swipe $((W*$1/1000)) $((H*$2/1000)) $((W*$1/1000)) $((H*$2/1000-2)) $3; }
 for i in 1 2 3 4; do hold 200 330 150; sleep 12; log "start free" && break; done
