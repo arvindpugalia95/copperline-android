@@ -42,17 +42,17 @@ export function createHud(store,actions={}){
   function rich(el,text,pad){el.textContent='';for(const p of String(text).split(/(\{[^}]+\})/)){if(!p)continue;const m=/^\{(.+)\}$/.exec(p);
     if(!m){el.appendChild(document.createTextNode(p));continue}
     let n=m[1];if(!pad){el.appendChild(mk('span','gl t',n));continue}
-    if(src()==='key')n=KEYNAME[n]||n;else if(n==='L')n='Left stick';else if(n==='R')n='Right stick';
+    if(src()==='pad')n=PN[onPad(n)]||onPad(n);if(src()==='key')n=KEYNAME[n]||n;else if(n==='L')n='Left stick';else if(n==='R')n='Right stick';
     el.appendChild(mk('span','gl'+(/^[ABXY]$/.test(n)&&src()==='pad'?' r':''),n))}}
 
   /* ---------- pages ---------- */
   const PAGES=['menu','pause','results','settings','controls','loading'];
   function show(p){page=p;body.dataset.page=p;for(const n of PAGES)$(n).hidden=n!==p;if(p==='play'||p==='loading'){document.activeElement&&document.activeElement.blur();return}
-    const it=items();if(p==='controls')tab(from==='pause'&&mode==='titan'?3:src()==='touch'?1:src()==='key'?2:0);if(p==='menu')cable();select(it.includes(last[p])?last[p]:p==='settings'?it[1]:it[0])}
+    const it=items();if(p==='controls')(hero=mode&&mode!=='titan'?'calder':'ashgar',tab(inp()&&inp().pad.on||src()==='pad'?0:from==='pause'&&mode==='titan'?3:src()==='touch'?1:2));if(p==='menu')cable();select(it.includes(last[p])?last[p]:p==='settings'?it[1]:it[0])}
   const items=()=>[...$(page).querySelectorAll('[data-nav]')];
   function select(el){if(!el)return;for(const e of items())e.classList.toggle('sel',e===el);last[page]=el;el.focus({preventScroll:true})}
   function open(p){from=cur;show(p)}
-  function goBack(){if(page==='settings'||page==='controls'){show(from);return true}if(page==='pause'){act('resume');return true}if(page==='results'){act('menu');return true}return false}
+  function goBack(){if(wait)return false;if(page==='settings'||page==='controls'){show(from);return true}if(page==='pause'){act('resume');return true}if(page==='results'){act('menu');return true}return false}
   function move(d){const it=items(),c=it.includes(last[page])?last[page]:it[0];if(!it.length)return;
     if((d==='left'||d==='right')&&c._adj){c._adj(d==='left'?-1:1);act('ui');return}
     if(page==='settings'&&(d==='up'||d==='down')){select(it[(it.indexOf(c)+(d==='up'?-1:1)+it.length)%it.length]);act('ui');return}     // two columns, read one after the other
@@ -102,29 +102,35 @@ export function createHud(store,actions={}){
   choice('flow','Swing style',[[true,'Flowing'],[false,'Simulation']],'Simulation is harder');
 
   /* ---------- controls page ---------- */
-  const PADSVG=(()=>{let s='';const L=[],R=[];
-    // [label, detail, target x, target y]
-    const l=[['LT','Zip to the marked point',352,46],['LB','Hold for air tricks',340,68],['Left stick','Move, press in to run',352,128],['D-pad','Menus',392,186]],
-      r=[['RT','Hold to swing, or to run',508,46],['RB','Reel in the cable',520,68],['Y','Heavy blow',519,104],['B','Dodge, hold to dive',543,130],['A','Jump, let go of the cable',518,157],['X','Attack',482,139],['Right stick','Camera, press in to reset',468,186]];
-    const ly=[40,98,156,214],ry=[20,62,104,146,188,230,272];
-    l.forEach((a,i)=>{const y=ly[i];s+=`<text x="216" y="${y}" text-anchor="end">${a[0]}</text><text class="dim" x="216" y="${y+18}" text-anchor="end">${a[1]}</text><path class="ln" d="M226 ${y+3}H${i<2?262:276}L${a[2]} ${a[3]}"/><circle class="ln" cx="${a[2]}" cy="${a[3]}" r="2" style="fill:#ffb06a"/>`});
-    const o=[0,1,2,3,4,5,6];o.forEach(i=>{const a=r[i],y=ry[i];s+=`<text x="644" y="${y}">${a[0]}</text><text class="dim" x="644" y="${y+17}">${a[1]}</text>`});
-    // leaders on the right leave each control without crossing another: X runs under A
-    const pth=[`M508 46L560 23H634`,`M520 68L566 65H634`,`M519 104L570 107H634`,`M543 130L576 149H634`,`M518 157L560 191H634`,`M482 139L488 160L552 233H634`,`M468 186L528 275H634`];
-    pth.forEach((d,i)=>{s+=`<path class="ln" d="${d}"/><circle class="ln" cx="${r[i][2]}" cy="${r[i][3]}" r="2" style="fill:#ffb06a"/>`});
-    const bodyD='M330 88C346 76 380 74 398 80H462C480 74 514 76 530 88C556 112 578 196 574 236C572 262 546 266 530 246C516 228 506 214 490 212H370C354 214 344 228 330 246C314 266 288 262 286 236C282 196 304 112 330 88Z';
-    const face=(x,y,c)=>`<circle class="bd" cx="${x}" cy="${y}" r="11"/><text x="${x}" y="${y+5}" text-anchor="middle" style="font-size:15px">${c}</text>`;
-    return `<svg viewBox="0 0 860 300" preserveAspectRatio="xMidYMid meet"><g><path class="bd2" d="M334 56C336 40 346 36 366 38L374 54M526 56C524 40 514 36 494 38L486 54"/><path class="bd2" d="M328 78C334 64 350 60 392 64V72M532 78C526 64 510 60 468 64V72"/><path class="bd" d="${bodyD}" style="fill:#3a2621"/>
-      <circle class="bd" cx="352" cy="128" r="21"/><circle class="bd2" cx="352" cy="128" r="13"/><circle class="bd" cx="468" cy="186" r="19"/><circle class="bd2" cx="468" cy="186" r="12"/>
-      <path class="bd" d="M386 170h12v10h10v12h-10v10h-12v-10h-10v-12h10z"/><rect class="bd2" x="404" y="122" width="13" height="8" rx="4"/><rect class="bd2" x="441" y="122" width="13" height="8" rx="4"/><path class="bd2" d="M418 96h24"/>
-      ${face(508,104,'Y')}${face(532,128,'B')}${face(508,152,'A')}${face(484,128,'X')}</g>${s}<text class="dim" x="430" y="286" text-anchor="middle">Start pauses the game</text></svg>`})();
+  // The controller page: the pad as it is being used right now, and next to it what each button does. Press an action, then press the button it should be on.
+  const PADSVG=(()=>{const f=(x,y,c)=>`<g data-b="${c}"><circle class="bd" cx="${x}" cy="${y}" r="12"/><text x="${x}" y="${y+5}" text-anchor="middle" style="font-size:15px">${c}</text></g>`;
+    return `<svg class="padlive" viewBox="272 18 316 246" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path class="bd2" data-b="LT" d="M334 56C336 40 346 36 366 38L374 54Z"/><path class="bd2" data-b="RT" d="M526 56C524 40 514 36 494 38L486 54Z"/><path class="bd2" data-b="LB" d="M328 78C334 64 350 60 392 64V72Z"/><path class="bd2" data-b="RB" d="M532 78C526 64 510 60 468 64V72Z"/><path class="bd" d="M330 88C346 76 380 74 398 80H462C480 74 514 76 530 88C556 112 578 196 574 236C572 262 546 266 530 246C516 228 506 214 490 212H370C354 214 344 228 330 246C314 266 288 262 286 236C282 196 304 112 330 88Z" style="fill:#3a2621"/>
+      <circle class="bd" cx="352" cy="128" r="22"/><circle class="bd kn" data-b="L3" cx="352" cy="128" r="12"/><circle class="bd" cx="468" cy="186" r="22"/><circle class="bd kn" data-b="R3" cx="468" cy="186" r="12"/>
+      <path class="bd2" data-b="U" d="M386 178v-10h12v10z"/><path class="bd2" data-b="D" d="M386 192v10h12v-10z"/><path class="bd2" data-b="L" d="M385 179h-10v12h10z"/><path class="bd2" data-b="R" d="M399 179h10v12h-10z"/><rect class="bd2" x="404" y="122" width="13" height="8" rx="4"/><rect class="bd2" data-b="ST" x="441" y="122" width="13" height="8" rx="4"/>
+      ${f(508,102,'Y')}${f(534,128,'B')}${f(508,154,'A')}${f(482,128,'X')}</svg>`})();
+  const DOES={ashgar:[['jump','Fly up'],['swing','Boost'],['attack','Punch'],['heavy','Slam, clap'],['zip','Eye beams'],['trick','Freeze'],['dodge','Guard'],['reel','Grab, throw'],['reset','Level the view']],
+    calder:[['swing','Swing, run'],['jump','Jump'],['attack','Attack'],['heavy','Heavy blow'],['dodge','Dodge, dive'],['zip','Zip'],['reel','Reel in'],['trick','Air tricks'],['sprintT','Run on, off'],['reset','Reset camera']]};
+  const SEM={RT:'swing',LT:'zip',A:'jump',B:'dodge',X:'attack',Y:'heavy',LB:'trick',RB:'reel',L3:'sprintT',R3:'reset'},PN={L3:'L stick press',R3:'R stick press'},inp=()=>act('input'),onPad=(n,h)=>{const I=inp();return I&&SEM[n]?I.bind[h||(mode==='titan'?'ashgar':'calder')][SEM[n]]:n};
+  let hero='ashgar',raf=0,wait=null,waitT=0;
+  function padPage(c){const I=inp();c.innerHTML='<div class="pp"><div class="pl">'+PADSVG+'<p class="now"></p><p class="tech"></p></div><div class="pr"><div class="hs"></div><div class="as"></div><div class="fs"></div></div></div>';const now=q(c,'.now'),tech=q(c,'.tech'),as=q(c,'.as'),hs=q(c,'.hs'),fs=q(c,'.fs');
+    const btn=(host,t,f,cls='')=>{const b=mk('button','bt '+cls,t);b.dataset.nav='';b.addEventListener('click',()=>{act('ui');f(b)});host.append(b);return b};
+    const stop=()=>{if(wait){wait=null;I.listen(null);clearTimeout(waitT)}};
+    const heroes=[['ashgar','Ashgar'],['calder','Calder']].map(([k,n])=>btn(hs,n,()=>{stop();hero=k;draw()}));
+    function draw(){heroes.forEach((b,i)=>b.classList.toggle('on',(i?'calder':'ashgar')===hero));as.textContent='';const at=[];
+      for(const[a,n]of DOES[hero]){const b=btn(as,'',()=>{if(wait===a){stop();draw();return}stop();wait=a;for(const e of at)e.classList.toggle('wait',e===b);{const e=q(b,'.gl');e.textContent='Press a button';e.className='gl'}I.listen(k=>{I.rebind(hero,a,k);wait=null;clearTimeout(waitT);act('ui','ok');draw();select(as.children[DOES[hero].findIndex(d=>d[0]===a)])});clearTimeout(waitT);waitT=setTimeout(()=>{if(wait===a){stop();draw()}},7000)},'ac');at.push(b);const k=I?I.bind[hero][a]:'';b.append(mk('span','',n),mk('span','gl'+(/^[ABXY]$/.test(k)?' r':''),PN[k]||k))}}
+    btn(fs,'Fix right stick',()=>{stop();act('padsetup',true)},'key');btn(fs,'Set up all',()=>{stop();act('padsetup')});btn(fs,'Standard buttons',()=>{stop();I.resetBind(hero);draw()});
+    if(I)draw();const parts=[...c.querySelectorAll('[data-b]')],kn=[...c.querySelectorAll('.kn')];let seen=false,tt=0;
+    cancelAnimationFrame(raf);const loop=t=>{if(!now.isConnected||page!=='controls'){stop();return}raf=requestAnimationFrame(loop);const L=I.live;for(const e of parts)e.classList.toggle('lit',!!L.b[e.dataset.b]);
+      kn[0].style.transform=`translate(${(cl(L.lx,-1,1)*11).toFixed(1)}px,${(cl(L.ly,-1,1)*11).toFixed(1)}px)`;kn[1].style.transform=`translate(${(cl(L.rx,-1,1)*11).toFixed(1)}px,${(cl(L.ry,-1,1)*11).toFixed(1)}px)`;if(Math.hypot(L.rx,L.ry)>.5)seen=true;
+      if(t-tt>300){tt=t;const n=I.pad.on?I.pad.name:'No controller connected';now.textContent=!I.pad.on?n:seen?'Right stick works':'Move the right stick. If the picture does not follow, use Fix right stick.';let s='';try{s=I.native&&I.native.info?I.native.info():''}catch(_){}tech.textContent=[I.pad.on?n:'',s,I.why?'last pause: '+I.why:''].filter(Boolean).join(' | ')}};raf=requestAnimationFrame(loop)}
+  addEventListener('cl-padset',()=>{if(page==='controls'&&!tabI)tab(0)});
   const TOUCH=[['swing','Swing','Hold. Slide on it to look round'],['jump','Jump','In a swing: let go and leap'],['zip','Zip','Fly to the marked point'],['reel','Reel','Hold to shorten the cable'],['dive','Dive','Hold to fall faster'],['trick','Trick','Hold in the air'],['attack','Attack','Tap again for a combo'],['heavy','Heavy','Slow, breaks a guard'],['dodge','Dodge','Tap when the ring closes'],['run','Run','Hold on roofs and streets']];
   const KEYSL=[['W A S D','Move'],['Mouse','Camera'],['Shift, left mouse','Hold to swing, or to run'],['Space','Jump, let go of the cable'],['Q','Zip to the marked point'],['R','Reel in the cable'],['C','Dodge, hold to dive'],['T','Hold for air tricks'],['E','Attack'],['F','Heavy blow'],['V','Reset the camera'],['Esc','Pause']];
   const ASH=[['boost','Boost','Hold to fly fast','RT','Shift'],['beams','Beams','Hold to burn, let them cool','LT','Q'],['fly','Fly','Take off, hold to climb','A','Space'],['guard','Guard','Hold to block attacks','B','C'],['down','Down','Hold to sink and land','D-pad','C'],['punch','Punch','Walls, cars and machines','X','E'],['slam','Slam','In the air: crash down','Y','F'],['clap','Clap','On the ground: thunder clap','Y','F'],['freeze','Freeze','Hold to breathe frost','LB','T'],['grab','Grab','Lift a car, press to throw','RB','R']];
   const tabs=['Controller','Touch','Keyboard','Ashgar'].map((t,i)=>{const b=mk('button','',t);b.tabIndex=-1;b.addEventListener('click',()=>{tab(i);act('ui')});$('tabs').append(b);return b});let tabI=0;
   $('tabs').tabIndex=-1;$('tabs').dataset.nav='';$('tabs')._adj=d=>tab(cl(tabI+d,0,3));$('tabs')._ok=()=>tab((tabI+1)%4);
-  function tab(i){tabI=i;tabs.forEach((b,j)=>b.classList.toggle('on',i===j));const c=$('cbody');if(!i){c.innerHTML=PADSVG;const b=mk('button','btn padset','Set up controller');b.dataset.nav='';b.addEventListener('click',()=>act('padsetup'));c.append(b);return}
-    if(i===3){c.innerHTML='<div class="keys ash">'+ASH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:6px">${t[1]}</b></span><span>${t[2]}</span><span><i class="gl${t[3].length<2?' r':''}" style="font-style:normal">${t[3]}</i><i class="gl key" style="font-style:normal">${t[4]}</i></span></p>`).join('')+'<p><span>Sticks</span><span>Left flies where you look, right looks round</span><span></span></p><div class="foot">Tap Boost twice to keep flying fast, press it again to stop.</div><div class="foot">Auto-aim locks on to the person, car or enemy nearest the crosshair. Change it in Settings.</div></div>';return}
+  function tab(i){tabI=i;tabs.forEach((b,j)=>b.classList.toggle('on',i===j));const c=$('cbody');if(!i){padPage(c);return}
+    if(i===3){c.innerHTML='<div class="keys ash">'+ASH.map(t=>[...t.slice(0,3),onPad(t[3],'ashgar'),t[4]]).map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:6px">${t[1]}</b></span><span>${t[2]}</span><span><i class="gl${t[3].length<2?' r':''}" style="font-style:normal">${t[3]}</i><i class="gl key" style="font-style:normal">${t[4]}</i></span></p>`).join('')+'<p><span>Sticks</span><span>Left flies where you look, right looks round</span><span></span></p><div class="foot">Tap Boost twice to keep flying fast, press it again to stop.</div><div class="foot">Auto-aim locks on to the person, car or enemy nearest the crosshair. Change it in Settings.</div></div>';return}
     c.innerHTML='<div class="keys">'+(i===1?TOUCH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:8px">${t[1]}</b></span><span>${t[2]}</span></p>`):KEYSL.map(t=>`<p><span>${t[0]}</span><span>${t[1]}</span></p>`)).join('')+'</div>'}
 
   /* ---------- in play: everything below writes to the DOM only when a value really changed ---------- */

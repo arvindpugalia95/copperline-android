@@ -63,15 +63,27 @@ def shot(n): open('shots/'+n+'.png','wb').write(subprocess.run(['adb','exec-out'
 ev((3,1,-9000));time.sleep(2);ev((3,1,0));time.sleep(2);shot('t5-pad')
 ev((3,2,24000));time.sleep(6);ev((3,2,0));time.sleep(2);shot('t6-pad-turned')
 ev((3,5,-20000));time.sleep(3);ev((3,5,0));time.sleep(1);ev((3,10,1023));time.sleep(4);shot('t7-pad-beams');ev((3,10,0))
+# a controller of no known make: right stick on Z and RZ, triggers on RX and RY; and one whose right stick is a mouse
+sx=[0,1,2,5,3,4]
+send({"id":2,"command":"register","name":"Generic Gamepad","vid":0x1234,"pid":0x5678,"bus":"bluetooth","configuration":[{"type":100,"data":[1,3]},{"type":101,"data":keys},{"type":103,"data":sx+[16,17]}],"abs_info":[ax(c,0,255) for c in sx]+[ax(16,-1,1),ax(17,-1,1)]})
+send({"id":3,"command":"register","name":"Generic Gamepad Mouse","vid":0x1234,"pid":0x5679,"bus":"bluetooth","configuration":[{"type":100,"data":[1,2]},{"type":101,"data":[272,273]},{"type":102,"data":[0,1]}]})
+time.sleep(5)
+def ev2(i,*q): send({"id":i,"command":"inject","events":[x for t in q for x in t]+[0,0,0]})
+ev2(2,(3,0,128),(3,1,128),(3,2,150),(3,5,128));time.sleep(.5)
+ev2(2,(3,2,240));time.sleep(4);ev2(2,(3,2,128));time.sleep(2);shot('t9-generic')
+for _ in range(60): ev2(3,(2,0,25));time.sleep(.05)
+time.sleep(3);shot('t10-mouse')
 ev((1,304,1));time.sleep(3);ev((1,304,0));time.sleep(1);ev((1,315,1));time.sleep(1);ev((1,315,0));time.sleep(4);shot('t8-pad-start')
 p.stdin.close();time.sleep(2);p.kill()
 P
-timeout 150 python3 /tmp/xbox.py 2>> shots/steps.txt; keep
+timeout 220 python3 /tmp/xbox.py 2>> shots/steps.txt; keep
 log "pad look native" && note "right stick reached the game" || note "RIGHT STICK DID NOT REACH THE GAME"
 adb shell pidof $A > shots/pid.txt
 cat shots/log.txt shots/pid.txt
 test -s shots/pid.txt || exit 1
 grep -q "pad look native" shots/log.txt || { echo 'the controller did not work'; exit 1; }
+grep -q "Generic Gamepad right=AXIS_Z/AXIS_RZ triggers=AXIS_RX/AXIS_RY" shots/log.txt || { echo "the unknown controller was not understood"; exit 1; }
+grep -q "pad look mouse" shots/log.txt || { echo "the mouse stick did not turn the view"; exit 1; }
 grep -q "pad connected" shots/log.txt || { echo 'the controller was not announced'; exit 1; }
 grep -q "start free" shots/log.txt || { echo 'play never started'; exit 1; }
 python3 /tmp/drawn.py shots/[0-9]-*.png
