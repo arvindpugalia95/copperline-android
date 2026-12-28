@@ -314,3 +314,105 @@ const PUNCHL=[[0,GUARD],[.5,g({h:[.02,-.16,-.06,5,18,0],s:[5,8],c:[5,14],n:[0,-1
 const CL={punchR:PUNCHR,punchL:PUNCHL,
  upper:[[0,GUARD],[.5,g({h:[-.03,-.38,-.04,30,-44,5],s:[12,-6],c:[10,-10],n:[-10,20],d:[-18,28],R:[-10,-6,-6,30,10,70,0,0,0,1],L:[12,4,54,26,30,96,60,0,0,1],fr:[-.23,-.22,0,20,-30,1],fl:[.20,.24,0,0,8,1]})],[1,g({h:[.03,.0,.10,-4,18,-5],s:[-6,8],c:[-8,12],n:[-4,-12],d:[-10,-18],R:[16,6,92,26,10,74,-70,0,8,1],L:[-8,0,8,40,20,84,50,0,0,1],fr:[-.18,-.14,0,56,8,1],fl:[.17,.20,0,20,12,1]}),'in'],[1.3,g({h:[.03,.01,.11,-10,28,-7],s:[-8,10],c:[-12,16],n:[-4,-14],d:[-12,-22],R:[18,18,136,22,10,50,-70,0,8,1],L:[-10,0,0,42,20,76,50,0,0,1],fr:[-.18,-.14,0,60,12,1],fl:[.17,.20,0,28,14,1]}),'out'],[2,GUARD]],
  clap:[[0,GUARD],[.6,pose({h:[0,-.14,-.06,-8,0,0],s:[-12],c:[-20],n:[6],d:[10],R:[-26,12,30,98,0,20,20,0,-12,.0],L:[-26,12,30,98,0,20,20,0,-12,.0],r:[24,12,12,40,0,0],l:[28,12,12,38,0,0],fr:[-.27,-.22,0,8,-26,1],fl:[.27,.20,0,0,18,1]},NEUT)],[1,pose({h:[0,-.22,.06,20,0,0],s:[14],c:[14],n:[-6],d:[-18],R:[34,4,92,6,0,16,6,0,0,.0],L:[34,4,92,6,0,16,6,0,0,.0],r:[40,12,12,54,0,0],l:[40,12,12,48,0,0],fr:[-.27,-.22,0,16,-26,1],fl:[.27,.24,0,0,18,1]},NEUT),'in'],[1.25,pose({h:[0,-.24,.05,22,0,0],s:[16],c:[16],n:[-6],d:[-18],R:[30,2,84,12,0,26,6,0,0,.0],L:[30,2,84,12,0,26,6,0,0,.0],fr:[-.27,-.22,0,18,-26,1],fl:[.27,.24,0,0,18,1]},NEUT),'out'],[2,GUARD]],
+ lift:[[0,NEUT],[.55,pose({h:[0,-.52,-.12,46,0,0],s:[14],c:[10],n:[-16],d:[-28],R:[18,-4,64,22,0,22,-30,0,0,.3],L:[18,-4,64,22,0,22,-30,0,0,.3],r:[92,16,16,110,0,0],l:[92,16,16,110,0,0],fr:[-.29,-.06,0,6,-24,1],fl:[.29,.10,0,0,24,1]},NEUT)],[1,pose({h:[0,-.50,-.14,40,0,0],s:[10],c:[6],n:[-14],d:[-28],R:[14,0,60,22,0,30,-40,0,0,.45],L:[14,0,60,22,0,30,-40,0,0,.45],r:[90,16,16,108,0,0],l:[90,16,16,108,0,0],fr:[-.29,-.06,0,6,-24,1],fl:[.29,.10,0,0,24,1]},NEUT)],[1.45,pose({h:[0,-.22,-.05,10,0,0],s:[-2],c:[-6],n:[-4],d:[-10],R:[10,8,82,30,0,112,-60,0,0,.3],L:[10,8,82,30,0,112,-60,0,0,.3],r:[42,12,14,56,0,0],l:[42,12,14,56,0,0],fr:[-.27,-.06,0,0,-22,1],fl:[.27,.10,0,0,22,1]},NEUT)],[2,OVER]],
+ throw:[[0,OVER],[.55,pose({h:[0,-.16,-.10,-18,0,0],s:[-14],c:[-18],n:[10],d:[14],R:[-6,24,190,24,0,62,0,0,0,.2],L:[-6,24,190,24,0,62,0,0,0,.2],r:[20,10,10,46,0,0],l:[40,10,10,30,0,0],fr:[-.23,-.26,0,0,-26,1],fl:[.21,.20,0,0,8,1]},OVER)],[1,pose({h:[0,-.14,.12,20,0,0],s:[14],c:[14],n:[-8],d:[-16],R:[24,16,130,18,0,8,20,0,0,.0],L:[24,16,130,18,0,8,20,0,0,.0],fr:[-.22,-.22,0,44,-14,1],fl:[.21,.36,0,0,6,1]},OVER),'in'],[1.35,pose({h:[0,-.20,.15,34,0,0],s:[18],c:[18],n:[-12],d:[-22],R:[22,2,58,20,0,18,40,0,0,.1],L:[22,2,58,20,0,18,40,0,0,.1],fr:[-.22,-.22,0,54,-14,1],fl:[.21,.36,0,0,6,1]},OVER),'out'],[2,GUARD]]};
+const DEAD=[[0,GUARD],[.25,pose({h:[0,-.14,-.08,-6,6,4],s:[-6],c:[-8],n:[8],d:[14,8,6],R:[0,-6,-6,30,0,14,0,0,0,.2],L:[0,-6,4,28,0,20,0,0,0,.2],fr:[-.21,-.24,0,0,-26,1],fl:[.2,.14,0,0,14,1]},NEUT)],[.62,pose({h:[-.03,-.585,-.04,16,12,4],s:[14],c:[13],n:[14],d:[22,4,4],R:[4,-8,26,16,10,14,10,0,0,.4],L:[8,-4,48,18,20,34,30,0,0,.6],r:[60,10,8,116,0,0],l:[100,12,8,104,0,0],fr:[-.18,-.28,0,62,-8,1],fl:[.22,.28,0,0,16,1]},NEUT),'in'],[1,pose({h:[-.03,-.60,-.04,14,12,4],s:[14,2],c:[13,4],n:[16],d:[24,5,3],R:[2,-10,22,16,10,12,10,0,0,.35],L:[12,-4,52,16,26,46,30,0,0,.55],r:[60,10,8,116,0,0],l:[100,12,8,104,0,0],fr:[-.18,-.28,0,62,-8,1],fl:[.22,.28,0,0,16,1]},NEUT)]];
+const EASE={io:x=>x*x*(3-2*x),in:x=>x**2.1*(1-.12*(1-x)),out:x=>1-(1-x)**2.6,lin:x=>x};
+function clip(A,K,u){let i=1;while(i<K.length-1&&u>K[i][0])i++;const a=K[i-1],b=K[i],t=EASE[b[2]||'io'](cl((u-a[0])/(b[0]-a[0]))),p=a[1],q=b[1];for(let k=0;k<NP;k++)A[k]=p[k]+(q[k]-p[k])*t}
+/** smooth curve through n points x0,y0,x1,y1... (no allocation) */
+const CK=new Float64Array(12);
+function curve(x,n,a,b,c,d,e,f,g,h,i,j,k=1,l=0){CK[0]=a;CK[1]=b;CK[2]=c;CK[3]=d;CK[4]=e;CK[5]=f;CK[6]=g;CK[7]=h;CK[8]=i;CK[9]=j;CK[10]=k;CK[11]=l;let q=0;while(q<n-2&&x>CK[q*2+2])q++;const A=max(0,q-1)*2,B=q*2,C=B+2,E=min(n-1,q+2)*2,w=CK[C]-CK[B],t=cl((x-CK[B])/w),y1=CK[B+1],y2=CK[C+1],m1=(y2-CK[A+1])/((CK[C]-CK[A])||1)*w,m2=(CK[E+1]-y1)/((CK[E]-CK[B])||1)*w,t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*y1+(t3-2*t2+t)*m1+(3*t2-2*t3)*y2+(t3-t2)*m2}
+const wob=(t,s)=>(sin(t+s*1.7)+.6*sin(t*1.63+s*3.1)+.35*sin(t*2.71+s*5.3))/1.95;
+const _a=new V3(),_b=new V3(),_c=new V3(),_e=new V3(),_f=new V3(),_q=new Q4(),_q2=new Q4(),_q3=new Q4(),_m=new M4();
+const rx=(q,a)=>q.set(sin(a*.5),0,0,cos(a*.5)),ry=(q,a)=>q.set(0,sin(a*.5),0,cos(a*.5)),rz=(q,a)=>q.set(0,0,sin(a*.5),cos(a*.5));
+const yxz=(q,x,y,z)=>{ry(q,y*D);q.multiply(rx(_q3,x*D));return q.multiply(rz(_q3,z*D))};
+const logQ=(q,o)=>{let s=q.w<0?-1:1,n=hyp(q.x,q.y,q.z);if(n<1e-7)return o.set(0,0,0);const a=2*Math.atan2(n,abs(q.w))/n*s;return o.set(q.x*a,q.y*a,q.z*a)};
+const expQ=(v,q)=>{const a=hyp(v.x,v.y,v.z);if(a<1e-7)return q.set(0,0,0,1);const s=sin(a*.5)/a;return q.set(v.x*s,v.y*s,v.z*s,cos(a*.5))};
+const basis=(q,x,y,z)=>q.setFromRotationMatrix(_m.makeBasis(x,y,z));
+class Rig{
+ constructor(){const n=NB;this.A=new Float32Array(NP);this.B=new Float32Array(NP);this.lq=[];this.gq=[];this.gp=[];this.oq=[];this.tp=[];this.off=[];this.vel=[];this.wv=[];this.hp=new V3();this.ho=new V3();this.hv=new V3();this.hpOut=new V3();this.hpT=new V3();
+  for(let i=0;i<=n;i++){this.lq.push(new Q4());this.gq.push(new Q4());this.gp.push(new V3());this.oq.push(new Q4());this.tp.push(new Q4());this.off.push(new V3());this.vel.push(new V3());this.wv.push(new V3())}
+  this.first=true}
+ /** pose numbers -> local rotations */
+ local(A){const q=this.lq;
+  yxz(q[0],A[3],A[4],A[5]);if(A[iTW])q[0].multiply(ry(_q,A[iTW]*D));this.hp.set(A[0],A[1],A[2]);
+  yxz(q[1],A[6],A[7],A[8]);yxz(q[2],A[9],A[10],A[11]);yxz(q[3],A[12],A[13],A[14]);yxz(q[4],A[15],A[16],A[17]);
+  for(let k=0;k<2;k++){const s=SX[k],a=ARM[k],i=iA[k],l=LEG[k],j=iL[k];
+   const u=q[a+1];rx(u,-A[i+2]*D);u.multiply(rz(_q,s*A[i+3]*D));u.multiply(ry(_q,-s*A[i+4]*D));
+   // shoulder girdle follows a raised arm
+   _a.set(0,-1,0).applyQuaternion(u);const el=Math.acos(cl(-_a.y,-1,1))/D,au=.27*max(0,el-45);rz(_q,s*au*D);_q.invert();u.premultiply(_q);
+   ry(q[a],-s*A[i]*D);q[a].multiply(rz(_q,s*(A[i+1]+au)*D));
+   rx(q[a+2],-max(0,A[i+5])*D);q[a+2].multiply(ry(_q,-s*A[i+6]*D));
+   rz(q[a+3],-s*A[i+8]*D);q[a+3].multiply(rx(_q,-A[i+7]*D));const c=A[i+9];rz(q[a+4],-s*c*84*D);rz(q[a+5],-s*c*100*D);rz(q[a+6],-s*c*70*D);q[a+6].multiply(rx(_q,c*44*D));
+   rx(q[l],-A[j]*D);q[l].multiply(rz(_q,s*A[j+1]*D));q[l].multiply(ry(_q,s*A[j+2]*D));rx(q[l+1],max(0,A[j+3])*D);rx(q[l+2],A[j+4]*D);rx(q[l+3],-A[j+5]*D)}}
+ fk(q,hp){const G=this.gq,p=this.gp;G[0].copy(q[0]);p[0].copy(hp);for(let i=1;i<PAD;i++){const a=PAR[i];G[i].multiplyQuaternions(G[a],q[i]);p[i].copy(OFF[i]).applyQuaternion(G[a]).add(p[a])}}
+ fkArm(q,k){const G=this.gq,p=this.gp;for(let i=ARM[k];i<ARM[k]+7;i++){const a=PAR[i];G[i].multiplyQuaternions(G[a],q[i]);p[i].copy(OFF[i]).applyQuaternion(G[a]).add(p[a])}}
+ fkLeg(q,k){const G=this.gq,p=this.gp;for(let i=LEG[k];i<LEG[k]+4;i++){const a=PAR[i];G[i].multiplyQuaternions(G[a],q[i]);p[i].copy(OFF[i]).applyQuaternion(G[a]).add(p[a])}}
+ /** two-bone solve in root space. up = first bone index, bend +1 knee, -1 elbow; pole = side the joint points to. Writes q[up], q[up+1] with weight w */
+ ik(q,up,l1,l2,tx,ty,tz,px,py,pz,bend,w,tw=0){const S=this.gp[up],Pq=this.gq[PAR[up]];_a.set(tx-S.x,ty-S.y,tz-S.z);let L=_a.length();if(L<1e-4){_a.set(0,-1,0);L=1e-4}else _a.multiplyScalar(1/L);
+  const M=(l1+l2)*.9985,s=.022;if(L>M-s)L=M-s*Math.exp(-(L-M+s)/s);L=max(L,abs(l1-l2)+.05);
+  _b.copy(_a).negate();_c.set(px*bend,py*bend,pz*bend);_e.crossVectors(_b,_c);if(_e.lengthSq()<1e-6)_e.crossVectors(_b,_c.set(0,.3,1));_e.normalize();_c.crossVectors(_e,_b);
+  const al=Math.acos(cl((l1*l1+L*L-l2*l2)/(2*l1*L),-1,1)),be=Math.PI-Math.acos(cl((l1*l1+l2*l2-L*L)/(2*l1*l2),-1,1));
+  basis(_q,_e,_b,_c);_q.multiply(rx(_q2,-bend*al));_q2.copy(Pq).invert();_q.premultiply(_q2);
+  if(w>=1)q[up].copy(_q);else q[up].slerp(_q,w);rx(_q,bend*be);if(tw)_q.multiply(ry(_q2,tw));if(w>=1)q[up+1].copy(_q);else q[up+1].slerp(_q,w)}
+ /** target pose -> output pose; offsets left by a jump or a state change die out like a critically damped spring */
+ blend(dt,rootQ,jump,om,quick=1){const q=this.lq,n=NB;q[n].copy(rootQ);const e=Math.exp(-om*dt);
+  for(let i=0;i<=n;i++){if(i>=PAD&&i<n)continue;const t=q[i],o=this.oq[i],x=this.off[i],v=this.vel[i],wv=this.wv[i];
+   if(this.first){x.set(0,0,0);v.set(0,0,0);o.copy(t);this.tp[i].copy(t);wv.set(0,0,0);continue}
+   // speed of the target; a sudden leap of it is treated like a state change
+   _q.copy(this.tp[i]).invert().premultiply(t);logQ(_q,_a);const lim=((i==0||i==n?26:34)*dt+.10)*quick,leap=jump||_a.length()>lim;
+   if(leap){_q.copy(t).invert().premultiply(o);logQ(_q,x);v.copy(wv);const vl=v.length();if(vl>11)v.multiplyScalar(11/vl)}
+   _b.copy(v).addScaledVector(x,om).multiplyScalar(dt);_c.copy(x).add(_b).multiplyScalar(e);v.addScaledVector(_b,-om).multiplyScalar(e);x.copy(_c);
+   if(!(x.x*x.x+x.y*x.y+x.z*x.z<40)){x.set(0,0,0);v.set(0,0,0)}
+   expQ(x,_q);_q.multiply(t).normalize();if(_q.dot(o)<0)_q.set(-_q.x,-_q.y,-_q.z,-_q.w);
+   _q2.copy(o).invert().premultiply(_q);logQ(_q2,wv).multiplyScalar(1/dt);o.copy(_q);this.tp[i].copy(t)}
+  // hip offset
+  const h=this.hp,x=this.ho,v=this.hv;if(this.first){x.set(0,0,0);v.set(0,0,0);this.hpOut.copy(h)}
+  else{_a.copy(h).sub(this.hpT);if(jump||_a.length()>5*dt+.03){x.copy(this.hpOut).sub(h);v.set(0,0,0)}_b.copy(v).addScaledVector(x,om).multiplyScalar(dt);_c.copy(x).add(_b).multiplyScalar(e);v.addScaledVector(_b,-om).multiplyScalar(e);x.copy(_c);this.hpOut.copy(h).add(x)}
+  this.hpT.copy(h);this.first=false}
+}
+
+
+// ---------------------------------------------------------------- embers and heat ribbons (additive, two draw calls)
+const ADD=`gl_FragColor.rgb*=exp(-length(vW-cameraPosition)*.0016);`;
+class Embers{constructor(scene){const N=this.N=96;this.v=new Float32Array(N*3);this.life=new Float32Array(N);this.max=new Float32Array(N).fill(1);this.p=new Float32Array(N*3);this.a=new Float32Array(N*2);this.i=0;this.acc=0;
+  const g=new T.BufferGeometry();g.setAttribute('position',this.ap=new T.BufferAttribute(this.p,3).setUsage(T.DynamicDrawUsage));g.setAttribute('inf',this.aa=new T.BufferAttribute(this.a,2).setUsage(T.DynamicDrawUsage));
+  const h={value:600},m=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{h,cA:{value:new V3(1.8,.16,.01)},cB:{value:new V3(4.2,1.35,.14)}},vertexShader:'attribute vec2 inf;varying float a;varying vec3 vW;uniform float h;void main(){a=inf.x;vW=position;vec4 p=viewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(inf.y*h*projectionMatrix[1][1]*.5/max(.2,-p.z),1.2,26.);if(a<=0.)gl_Position=vec4(2.,2.,2.,1.);}',fragmentShader:'varying float a;varying vec3 vW;uniform vec3 cA,cB;void main(){vec2 q=gl_PointCoord-.5;float d=1.-smoothstep(.12,.5,length(q));if(d*a<.01)discard;gl_FragColor=vec4(mix(cA,cB,a)*d*a,1.);'+ADD+'\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+  const o=this.mesh=new T.Points(g,m);o.frustumCulled=false;o.renderOrder=5;const sz=new T.Vector2();o.onBeforeRender=r=>{h.value=r.getDrawingBufferSize(sz).y};scene.add(o)}
+ emit(p,vx,vy,vz,s,l,r){const i=this.i=(this.i+1)%this.N,k=i*3,R=()=>Math.random()*2-1;this.p[k]=p.x+R()*r;this.p[k+1]=p.y+R()*r;this.p[k+2]=p.z+R()*r;this.v[k]=vx+R()*s;this.v[k+1]=vy+R()*s;this.v[k+2]=vz+R()*s;this.life[i]=this.max[i]=l*(.6+.7*Math.random())}
+ update(dt,t){const f=Math.exp(-1.6*dt);for(let i=0;i<this.N;i++){if(this.life[i]<=0){this.a[i*2]=0;continue}this.life[i]-=dt;const k=i*3,u=max(0,this.life[i]/this.max[i]);this.v[k]*=f;this.v[k+2]*=f;this.v[k+1]=this.v[k+1]*f+1.4*dt;this.p[k]+=(this.v[k]+sin(t*7+i)*.5)*dt;this.p[k+1]+=this.v[k+1]*dt;this.p[k+2]+=(this.v[k+2]+cos(t*6+i*2)*.5)*dt;this.a[i*2]=min(1,u*1.6)*(.7+.3*sin(t*31+i*5));this.a[i*2+1]=(.018+.030*((i*37%11)/11))*(.4+.6*u)}this.ap.needsUpdate=this.aa.needsUpdate=true}}
+const RN=12;
+class Ribbons{constructor(scene){const n=4*RN;this.c=new Float32Array(n*3);this.P=new Float32Array(n*2*3);this.Dd=new Float32Array(n*2*3);this.K=new Float32Array(n*2*3);const ix=[];for(let t=0;t<4;t++)for(let j=0;j<RN-1;j++){const a=(t*RN+j)*2;ix.push(a,a+1,a+2,a+1,a+3,a+2)}for(let i=0;i<n;i++){this.K[i*6]=-1;this.K[i*6+3]=1;this.K[i*6+1]=this.K[i*6+4]=(i%RN)/(RN-1)}
+  const g=new T.BufferGeometry();g.setAttribute('position',this.ap=new T.BufferAttribute(this.P,3).setUsage(T.DynamicDrawUsage));g.setAttribute('dir',this.ad=new T.BufferAttribute(this.Dd,3).setUsage(T.DynamicDrawUsage));g.setAttribute('k',new T.BufferAttribute(this.K,3));g.setIndex(ix);
+  this.m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{on:{value:0},t:U.time,cA:{value:new V3(1,.11,.012)},cB:{value:new V3(2.6,.70,.06)}},vertexShader:'attribute vec3 dir,k;varying vec2 u;varying vec3 vW;void main(){vec3 c=cameraPosition-position;vec3 s=cross(dir,c);float l=length(s);s=l>1e-4?s/l:vec3(0.);float w=mix(.045,.150,sqrt(k.y));vW=position+s*k.x*w;u=k.xy;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}',fragmentShader:'varying vec2 u;varying vec3 vW;uniform float on,t;uniform vec3 cA,cB;void main(){float e=1.-abs(u.x);e*=e*(1.6-.6*e);float a=1.-u.y;a*=a*a*on*e*.62*(.72+.28*sin(u.y*34.+t*38.));if(a<.004)discard;gl_FragColor=vec4(mix(cA,cB,a)*a,1.);'+ADD+'\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});
+  this.mesh=new T.Mesh(g,this.m);this.mesh.frustumCulled=false;this.mesh.renderOrder=5;scene.add(this.mesh);this.fresh=true;this.acc=0}
+ /** heads: four world points. The history is kept as points in the world, resampled 60 times a second */
+ update(dt,heads,on){const c=this.c;this.m.uniforms.on.value=on;this.mesh.visible=on>.02;if(!this.mesh.visible){this.fresh=true;return}
+  if(this.fresh){for(let t=0;t<4;t++)for(let j=0;j<RN;j++)heads[t].toArray(c,(t*RN+j)*3);this.fresh=false;this.acc=0}
+  this.acc+=dt;while(this.acc>=1/60){this.acc-=1/60;for(let t=0;t<4;t++){const b=t*RN*3;c.copyWithin(b+3,b,b+(RN-1)*3)}}
+  for(let t=0;t<4;t++){heads[t].toArray(c,t*RN*3);for(let j=0;j<RN;j++){const i=t*RN+j,a=(t*RN+max(0,j-1))*3,b=(t*RN+min(RN-1,j+1))*3;for(let q=0;q<3;q++){const v=c[i*3+q],d=c[b+q]-c[a+q];this.P[i*6+q]=this.P[i*6+3+q]=v;this.Dd[i*6+q]=this.Dd[i*6+3+q]=d}}}
+  this.ap.needsUpdate=this.ad.needsUpdate=true}}
+
+// ---------------------------------------------------------------- Ashgar
+const FANK=new V3(0,ANK,0),FBALL=new V3(0,0,BALL),FHEEL=new V3(0,0,-.075),EYEL=new V3(.036,HC.y+.003,HC.z+.095),EYER=new V3(-.036,HC.y+.003,HC.z+.095),MOUTH=new V3(0,HC.y-.076,HC.z+.112),PALM=new V3(0,-.10,.0);
+const OM={idle:13,move:16,charge:14,blast:20,hover:11,boost:12,brake:15,slam:17,hard:28,light:16,dead:14,act:38};
+// ---- colours of the body. Others who share his build (villains.js) bring their own.
+const LOOK={uPA:[.095,.050,.029],uPB:[.205,.108,.057],uPW:[.72,.43,.23],uSA:[.008,.044,.150],uSB:[.005,.014,.048],uRP:[.10,.045,.02],uRS:[.010,.045,.120],uGA:[2.1,.17,.008],uGB:[3.6,.80,.05],uGC:[1.3,.62,.14],uEA:[2.2,.48,.02],uEB:[3.8,1.35,.12],uCA:[1.9,.20,.01],uCB:[4.4,1.5,.16],uSuit:1,uRM:[0,1],ember:[[1.8,.16,.01],[4.2,1.35,.14]],trail:[[1,.11,.012],[2.6,.70,.06]],crest:true,cape:true};
+export const BONE={HIPS,SPINE,CHEST,NECK,HEAD,ARM,LEG};
+let SHARE=null;const share=()=>{if(SHARE)return SHARE;const BM=bindMats(),buf=buildBody(BM),geo=buf.geometry(),bald=geo.clone();for(const k in geo.attributes)bald.setAttribute(k,geo.attributes[k]);bald.setIndex([...buf.ix.slice(0,buf.c0),...buf.ix.slice(buf.c1)]);return SHARE={BM,buf,geo,bald,tex:crustTex()}};
+export function createTitan(scene,other=false){
+ const root=new T.Group();scene.add(root);const{BM,buf,geo,bald,tex}=share(),bones=[];for(let i=0;i<NB;i++){const b=new T.Bone();b.position.copy(OFF[i]);bones.push(b)}for(let i=1;i<NB;i++)bones[PAR[i]].add(bones[i]);root.add(bones[0]);
+ const skel=new T.Skeleton(bones,BM.map(m=>m.clone().invert())),un={uHeat:{value:1},uEye:{value:1},uCore:{value:1},uMouth:{value:.25},uFlex:{value:new V3()}};for(const k in LOOK)if(k[0]==='u'){const v=LOOK[k];un[k]={value:typeof v==='number'?v:v.length===2?new T.Vector2(...v):new V3(...v)}}const mesh=new T.SkinnedMesh(geo,skinMat(tex,un));mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;mesh.bind(skel,new M4());root.add(mesh);const tris=buf.ix.length/3;
+ const CB=new V3().setFromMatrixPosition(BM[CHEST]),pins=[];for(let i=0;i<11;i++){const u=i/5-1,x=u*.212,a=lerp(66,24,abs(u)**1.6)*D;let t=.45;for(let k=0;k<40;k++)t-=.8*(body(x,1.56+cos(a)*t,-.03-sin(a)*t)-.014);pins.push(new V3(x,1.56+cos(a)*t,-.03-sin(a)*t).sub(CB))}
+ const cape=createCape(scene,pins),CAPS=[[HIPS,0,.02,-.015,CHEST,0,.10,-.03,.172,.196],[CHEST,-.11,.16,-.045,CHEST,.11,.16,-.045,.166,.166],[NECK,0,.02,0,HEAD,0,.12,0,.118,.125],[CHEST,-.165,.075,-.055,CHEST,.165,.075,-.055,.122,.122],[HIPS,-.075,-.045,-.055,HIPS,.075,-.045,-.055,.122,.122],[ARM[0]+1,0,-.02,0,ARM[0]+2,0,0,0,.116,.082],[ARM[1]+1,0,-.02,0,ARM[1]+2,0,0,0,.116,.082],[ARM[0]+2,0,0,0,ARM[0]+3,0,0,0,.082,.066],[ARM[1]+2,0,0,0,ARM[1]+3,0,0,0,.082,.066],[LEG[0],0,-.02,-.018,LEG[0]+1,0,0,-.004,.158,.112],[LEG[1],0,-.02,-.018,LEG[1]+1,0,0,-.004,.158,.112],[LEG[0]+1,0,0,-.01,LEG[0]+2,0,.10,-.01,.105,.075],[LEG[1]+1,0,0,-.01,LEG[1]+2,0,.10,-.01,.105,.075]];
+ const cpos=new V3(),cquat=new Q4(),capF=new V3();const fillCaps=c=>{for(let i=0;i<CAPS.length;i++){const k=CAPS[i],o=c[i];o.a.set(k[1],k[2],k[3]).applyQuaternion(rig.gq[k[0]]).add(rig.gp[k[0]]).applyQuaternion(pq);o.b.set(k[5],k[6],k[7]).applyQuaternion(rig.gq[k[4]]).add(rig.gp[k[4]]).applyQuaternion(pq);o.ra=k[8]+.020;o.rb=k[9]+.020}return CAPS.length};
+ const emb=new Embers(scene),rib=new Ribbons(scene),rig=new Rig(),A=rig.A,B=rig.B,C=new Float32Array(NP),rq=new Q4(),pq=new Q4(),qi=new Q4(),iw=new Q4(),pp=new V3(),vel=new V3(),acc=new V3(),la=new V3(),aimR=new V3(),t1=new V3(),t2=new V3(),up=new V3(),tq=new Q4();
+ const heads=[new V3(),new V3(),new V3(),new V3()],handW=[new V3(),new V3()],eyeW=[new V3(),new V3()],mouthW=new V3(),wrist=[new V3(),new V3()];
+ const X={prev:'',sub:0,t:0,dt:0,time:0,ph:0,yaw:0,yr:0,lean:0,pitch:0,land:0,swV:0,landV:0,lastLand:9,hard:0,variant:0,wasSlam:false,dead:0,first:true,G:-HIPH,leash:.1,look:0,lookT:0,lookG:0,guard:0,actN:0,actT:0,actId:'',alt:0,altT:5,altW:0,brk:9,brkV:0,beam:0,breath:0,brT:0,carry:0,jaw:0,heat:1,bank:0,vis:true,act:'',ovr:0,mvl:new V3(),
+  cape:true,htw:[0,0],hpole:[new V3(),new V3()],hq:[new Q4(),new Q4()],hqw:[0,0],lock:[new V3(),new V3()],lockOn:[false,false],res:[new V3(),new V3()],sa:[0,0],plant:[new V3(),new V3()],pyaw:[0,0],from:[new V3(),new V3()],fyaw:[0,0],stp:[1,1],fly:0};
+ const zero=k=>{A[iF[k]+5]=0};
+
+ /** heavy gait: long ground contact, low hips, shoulders that roll over each step */
+ function gait(v,dx,dz,dt,spr){const run=smooth(2.4,4.4,v),fast=max(smooth(8,14,v),spr*.5),L=lerp(lerp(.72+.62*v,1.25+.38*v,run),1.2+.345*v,fast),duty=min(lerp(.64,.44,run),2*lerp(.58,lerp(.47,.52,fast),run)/L);
+  X.ph=(X.ph+v*dt/max(L,.55))%1;const Ah=L*duty*.5,c0=lerp(0,-.08,run)-.06*fast,back=dz<-.3,tau=2*Math.PI;
+  for(let k=0;k<2;k++){const p=(X.ph+(k?.5:0))%1,i=iF[k],s=SX[k];let z,l,pi;const pc=lerp(-18,-4,run),pt=lerp(40,52,run);
