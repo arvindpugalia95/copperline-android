@@ -3,7 +3,7 @@ import {SUN,C,U} from './env.js';
 import {V,cl,lerp,rr,damp,angd,smooth} from './util.js';
 import {createCity} from './city.js';import {createHero} from './hero.js';import {createFoes,createDrone} from './foes.js';
 import {createInput} from './input.js';import {createHud,createStore} from './hud.js';import * as A from './audio.js';import {createPlayer,HIP} from './player.js';
-import {createView} from './view.js';import {createTitanMode} from './titanmode.js';
+import {createView} from './view.js';import {createTitanMode} from './titanmode.js';import {createStory,MISSIONS} from './story.js';
 const $=i=>document.getElementById(i),store=createStore();
 const view=createView($('c'),store),{scene,cam,gl}=view;
 const city=createCity(scene,{seed:7}),hero=createHero(scene);
@@ -50,20 +50,21 @@ function droneStrike(dt){const I=input.now,s=G.strike;const d=drone.pos.distance
 
 // ---------- missions
 import {openSetup} from './padsetup.js';
-const hud=createHud(store,{start,resume,padsetup(right){if(G.state==='play')pause();openSetup(input,()=>window.dispatchEvent(new Event('cl-padset')),right)},input:()=>input,menu,restart(){start(G.duel?'duel':G.mode)},first(){store.set('duel.round',1);start('duel')},setting,pause,ui:k=>{A.initAudio();A.sfx(k==='ok'?'uiOk':k==='punch'?'uiPunch':'ui',1)}});
+const hud=createHud(store,{start,resume,padsetup(right){if(G.state==='play')pause();openSetup(input,()=>window.dispatchEvent(new Event('cl-padset')),right)},input:()=>input,menu,restart(){start(G.duel?'duel':G.story?'story':G.mode)},first(){if(G.story){store.set('story.at',0);start('story')}else{store.set('duel.round',1);start('duel')}},setting,pause,ui:k=>{A.initAudio();A.sfx(k==='ok'?'uiOk':k==='punch'?'uiPunch':'ui',1)}});
 function nextArena(){let best=null,bd=1e9;for(const a of city.arenas){if(a===G.arena||G.seen.has(a))continue;const d=Math.abs(Math.hypot(a.x-P.pos.x,a.z-P.pos.z)-190);if(d<bd){bd=d;best=a}}if(!best){G.seen.clear();best=city.arenas[Math.random()*city.arenas.length|0]}G.arena=best;G.seen.add(best);G.stage='go'}
-function start(mode){console.info('start '+mode);G.duel=mode==='duel';if(G.duel)mode='titan';A.initAudio();foes.clear();drone.stop();Object.assign(G,{mode,state:'play',time:0,combo:0,comboT:0,comboBest:0,score:0,swings:0,tricks:0,chainBest:0,topSpeed:0,wave:0,arena:null,seen:new Set(),stage:'',crit:0,lost:0,slam:false,buf:null,strike:null,over:0,slow:0,ts:1,tut:0,tutT:0,left:180});P.hp=100;P.dead=false;P.frozen=false;P.chain=0;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=cy.yaw=s.yaw;cy.pitch=-.12;cy.snap=true;
-  const ti=mode==='titan';hero.setVisible(!ti);if(ti)TM.start(G.duel?{level:store.get('duel.round',1),ease:1-.1*Math.min(3,store.get('duel.lost',0)),onWin(n){store.set('duel.round',n);store.set('duel.lost',0);hud.best('duel',n,'Round '+n)}}:null);else TM.stop();if(mode==='fight'){G.wave=1;nextArena()}if(mode==='chase'){drone.start(P);hud.toast('Catch the drone','Get close, then attack')}A.music(mode);hud.screen('play',{mode});input.releaseAll()}
+function start(mode){console.info('start '+mode);G.duel=mode==='duel';G.story=mode==='story';G.storyEnd='';if(G.duel||G.story)mode='titan';A.initAudio();foes.clear();drone.stop();Object.assign(G,{mode,state:'play',time:0,combo:0,comboT:0,comboBest:0,score:0,swings:0,tricks:0,chainBest:0,topSpeed:0,wave:0,arena:null,seen:new Set(),stage:'',crit:0,lost:0,slam:false,buf:null,strike:null,over:0,slow:0,ts:1,tut:0,tutT:0,left:180});P.hp=100;P.dead=false;P.frozen=false;P.chain=0;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=cy.yaw=s.yaw;cy.pitch=-.12;cy.snap=true;
+  const ti=mode==='titan';hero.setVisible(!ti);if(ti)TM.start(G.duel?{level:store.get('duel.round',1),ease:1-.1*Math.min(3,store.get('duel.lost',0)),onWin(n){store.set('duel.round',n);store.set('duel.lost',0);hud.best('duel',n,'Round '+n)}}:null,G.story?ST:null);else TM.stop();if(mode==='fight'){G.wave=1;nextArena()}if(mode==='chase'){drone.start(P);hud.toast('Catch the drone','Get close, then attack')}A.music(mode);hud.screen('play',{mode});input.releaseAll()}
 function resume(){if(G.state!=='pause')return;G.state='play';hud.screen('play',{mode:G.mode});A.music(G.mode);A.initAudio();input.releaseAll()}
 function menu(){freeBest();A.quiet();G.state='menu';G.mode='menu';TM.stop();hero.setVisible(true);foes.clear();drone.stop();P.dead=false;P.hp=100;const s=city.spawn;PL.reset(tmp.set(s.x,s.y+HIP,s.z));P.yaw=s.yaw;cy.yaw=s.yaw+2.5;hud.screen('menu');A.music('menu')}
 function pause(){if(G.state!=='play')return;G.state='pause';freeBest();hud.screen('pause',{mode:G.mode});input.releaseAll();A.quiet();A.music('off')}
 function results(win){G.state='results';input.releaseAll();A.quiet();const sc=Math.round(G.score),t=G.time,mm=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'),kmh=Math.round(G.topSpeed*3.6)+' km/h';
   const rows=G.mode==='fight'?[['Fights won',(win?4:G.wave-1)+' of 4'],['Longest combo',G.comboBest],['Time',mm],['Top speed',kmh]]:[['Drone hits',(3-Math.max(0,drone.hp))+' of 3'],['Cables fired',G.swings],['Tricks',G.tricks],['Top speed',kmh]];
   if(G.duel){const u=TM.duel,q=TM.st;store.set('duel.lost',store.get('duel.lost',0)+1);hud.screen('results',{mode:'duel',win:false,title:(u.st==='fight'?TM.V.E.def.name+' wins':'The fire goes out'),rows:[['Round',u.L],['Beaten this time',u.won],['Buildings lost',q.lots],['Time',mm]].map(([label,value])=>({label,value:String(value)})),best:{value:u.L,text:'Round '+u.L,better:'high'}});A.sfx('lose',.8);A.music('menu');return}
+  if(G.story){const u=ST.st,q=TM.st,end=G.storyEnd==='end';hud.screen('results',{mode:'story',win:end,title:end?'The last light holds':u.fail||'The fire goes out',rows:[['Mission',(u.i+1)+' of 10'],['Name',MISSIONS[u.i]],['Buildings lost',q.lots],['Time',mm]].map(([label,value])=>({label,value:String(value)}))});A.sfx(end?'win':'lose',.8);A.music('menu');return}
   if(G.mode==='titan'){const q=TM.st,n=x=>Math.round(x).toLocaleString('en-US');hud.screen('results',{mode:'titan',win:true,title:'The fire goes out',rows:[['Damage',n(q.damage)],['Buildings',q.lots],['Vehicles',q.cars],['Longest streak',q.best],['Time',mm]].map(([label,value])=>({label,value:String(value)})),best:{value:q.damage,text:n(q.damage),better:'high'}});A.sfx('lose',.8);A.music('menu');return}
   hud.screen('results',{mode:G.mode,win,title:win?(G.mode==='fight'?'Docks cleared':'Drone down'):(G.mode==='fight'?'Beaten back':'It got away'),rows:rows.map(([label,value])=>({label,value:String(value)})),best:G.mode==='fight'?{value:sc,text:sc+' points',better:'high'}:win?{value:t,text:mm,better:'low'}:undefined});A.sfx(win?'win':'lose',1);A.music('menu')}
-function freeBest(){if(G.mode==='titan'&&!G.duel&&TM.st.damage>0)hud.best('titan',TM.st.damage,Math.round(TM.st.damage).toLocaleString('en-US'));if(G.mode==='free'){const k=Math.round(G.topSpeed*3.6);if(k>30)hud.best('free',k,k+' km/h')}}
-function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='flow')P.flow=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v);if(k==='aim'||k==='fly')TM.set(k,v)}
+function freeBest(){if(G.mode==='titan'&&!G.duel&&!G.story&&TM.st.damage>0)hud.best('titan',TM.st.damage,Math.round(TM.st.damage).toLocaleString('en-US'));if(G.mode==='free'){const k=Math.round(G.topSpeed*3.6);if(k>30)hud.best('free',k,k+' km/h')}}
+function setting(k,v){if(k==='volume')A.setVolume(v);if(k==='flow')P.flow=!!v;if(k==='gfx')view.setMode(v,city);if(k==='music')A.musicOn(v);if(k==='aim'||k==='fly'||k==='suit'||k==='cape')TM.set(k,v)}
 P.flow=!!store.get('flow',true);
 const HINTS=[['Jump with {A}, then hold {RT} to fire a cable','Tap {Jump}, then hold {Swing} in the air to fire a cable',()=>G.swings>0],['Let go of {RT} as you rise to fly further','Let go of {Swing} as you rise to fly further',()=>G.swings>2],['Press {A} on a swing to leap off it','Tap {Jump} on a swing to leap off it',()=>P.jumpT<.1&&G.swings>3],['Hold {RB} to shorten the cable and speed up','Hold {Reel} to shorten the cable and speed up',()=>P.reeling],['Press {LT} to pull yourself to the marked ledge','Tap {Zip} to pull yourself to the marked ledge',()=>P.mode==='zip'],['Hold {RT} against a wall to run up it','Hold {Swing} against a wall to run up it',()=>P.mode==='wall'&&P.wallRun]];
 function mission(dt){if(G.over>0){G.over-=dt;if(G.over<=0)return results(G.stage==='won')}
@@ -126,6 +127,7 @@ function tick(dt,draw=true){const I=input.poll(dt);input.now=I;
   hd.cross=hd.lock=null;hd.alert=hd.damage=hd.carry=undefined;hd.objective=G.mode==='fight'?(G.stage==='go'?'Go to '+(G.arena.name||'the fight'):G.away?'Go back to the fight':G.stage==='fight'?'Defeat the Ropers':'Clear'):G.mode==='chase'?(G.reach?'Attack now':'Catch the drone'):'';hud.update(hd);
   if(draw)view.render(dt,P,G)}
 const TM=createTitanMode({scene,cam,city,tex:foes._kit?.tex,view,A,hud,input,G,cy,sfx,mark});
+const ST=createStory({scene,city,TM,hud,sfx,S:TM.S,store,ring:TM.ring,mark,cy,G});
 const IDLE={lx:0,ly:0,mx:0,my:0};
 
 // ---------- start
@@ -135,7 +137,7 @@ const IDLE={lx:0,ly:0,mx:0,my:0};
   addEventListener('click',e=>{if(e.isTrusted&&performance.now()-at<900){e.stopImmediatePropagation();e.preventDefault()}},true)}
 let backT=0;window.onAppBack=()=>{const p=document.body.dataset.page;if(G.state==='menu'&&(p==='menu'||!p))return 1;input.back();return 0};
 let blurT=0;addEventListener('blur',()=>{input.releaseAll();clearTimeout(blurT);blurT=setTimeout(()=>{if(!document.hasFocus()&&G.state==='play'){input.why='another window';pause()}},input.pad.on?450:0)});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();A.sleepAudio(document.hidden)});
-TM.set('aim',store.get('aim',2));TM.set('fly',store.get('fly','easy'));A.setVolume(store.get('volume',.8));A.musicOn(store.get('music',true));view.setMode(store.get('gfx','auto'),city);hud.screen('loading');
-window.__g={TM,G,P,PL,city,hero,foes,drone,cy,cam,view,input,hud,start,pause,menu,tick,gl,scene,T};
+TM.set('aim',store.get('aim',2));TM.set('fly',store.get('fly','easy'));TM.set('suit',store.get('suit','blue'));TM.set('cape',store.get('cape','ash'));A.setVolume(store.get('volume',.8));A.musicOn(store.get('music',true));view.setMode(store.get('gfx','auto'),city);hud.screen('loading');
+window.__g={ST,store,TM,G,P,PL,city,hero,foes,drone,cy,cam,view,input,hud,start,pause,menu,tick,gl,scene,T};
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||.016);view.measure(t-last,G.state==='play');last=t;tick(dt)}
 Promise.race([document.fonts?.ready,new Promise(r=>setTimeout(r,1500))]).then(()=>{hero.update(.016,P);view.warm(city);menu();window.__ready=true;console.info('ready');if(!window.__test)requestAnimationFrame(t=>{last=t;loop(t)})});

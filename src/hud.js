@@ -21,14 +21,14 @@
 //   hud.flash('hurt'|'perfect')
 // Settings (saved in store, then actions.setting(key,value)): camSpeed .4..2 (1), padSpeed .4..2.5 (1), padDead .04...3 (.1), invertY false, volume 0..1 (.8), music true, gfx 'auto'|'low'|'medium'|'high', flow true, aim 0|1|2 (2), fly 'easy'|'heavy' ('easy')
 import {ICONS} from './input.js';
-export const DEFAULTS={padSpeed:1,padDead:.1,camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true,aim:2,fly:'easy'};
+export const DEFAULTS={padSpeed:1,padDead:.1,camSpeed:1,invertY:false,volume:.8,music:true,gfx:'auto',flow:true,aim:2,fly:'easy',suit:'blue',cape:'ash'};
 
 export function createStore(prefix='copperline.'){
   const mem=new Map();
   return{get(k,d){if(mem.has(k))return mem.get(k);let v=d;try{const s=localStorage.getItem(prefix+k);if(s!==null)v=JSON.parse(s)}catch(_){v=d}mem.set(k,v);return v},
     set(k,v){mem.set(k,v);try{localStorage.setItem(prefix+k,JSON.stringify(v))}catch(_){}}}}
 
-const MODES=[['free','Free swing','The whole city, no clock','Top speed'],['fight','Dock fights','Clear the gangs, wave by wave','Best score'],['chase','Drone chase','Bring down the runaway courier drone','Best time'],['titan','Ashgar','Fly, burn, break the city','Most damage'],['duel','Super villains','Five foes, harder every round','Reached']];
+const MODES=[['free','Free swing','The whole city, no clock','Top speed'],['fight','Dock fights','Clear the gangs, wave by wave','Best score'],['chase','Drone chase','Bring down the runaway courier drone','Best time'],['titan','Ashgar','Fly, burn, break the city','Most damage'],['story','Story','Ten missions with Ashgar','Finished'],['duel','Super villains','Eight foes, harder every round','Reached']];
 const KEYNAME={RT:'Shift',LT:'Q',A:'Space',B:'C',X:'E',Y:'F',LB:'T',RB:'R',L:'WASD',R:'Mouse',L3:'Shift',R3:'V',Start:'Esc'};
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const clock=t=>{const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'0':'')+s};
@@ -86,7 +86,7 @@ export function createHud(store,actions={}){
     let id=null;const at=e=>{const o=s.getBoundingClientRect();put(a+(b-a)*cl((e.clientX-o.left)/o.width))};
     s.addEventListener('pointerdown',e=>{id=e.pointerId;try{s.setPointerCapture(id)}catch(_){}at(e)});s.addEventListener('pointermove',e=>{if(e.pointerId===id)at(e)});const off=e=>{if(e.pointerId===id)id=null};s.addEventListener('pointerup',off);s.addEventListener('pointercancel',off);
     r._adj=d=>put(set(k)+d*step);r._ok=()=>{};rows.push(paint);paint()}
-  function choice(k,label,opts,note){const [r,c]=row(label,note),g=mk('div','sg');c.append(g);const bs=opts.map(([v,t])=>{const b=mk('button','',t);b.tabIndex=-1;b.addEventListener('click',()=>{change(k,v);act('ui')});g.append(b);return b});
+  function choice(k,label,opts,note){const [r,c]=row(label,note),g=mk('div','sg');c.append(g);const bs=opts.map(([v,t,col])=>{const b=mk('button',col?'sw':'',col?'':t);if(col){b.style.setProperty('--sw',col);b.setAttribute('aria-label',t)}b.tabIndex=-1;b.addEventListener('click',()=>{change(k,v);act('ui')});g.append(b);return b});
     const paint=()=>bs.forEach((b,i)=>b.classList.toggle('on',opts[i][0]===set(k)));const at=()=>opts.findIndex(o=>o[0]===set(k));
     r._adj=d=>change(k,opts[cl(at()+d,0,opts.length-1)][0]);r._ok=()=>{change(k,opts[(at()+1)%opts.length][0]);act('ui')};rows.push(paint);paint()}
   const onoff=[[false,'Off'],[true,'On']];
@@ -99,6 +99,8 @@ export function createHud(store,actions={}){
   choice('gfx','Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']]);
   choice('aim','Auto-aim',[[0,'Off'],[1,'Light'],[2,'Strong']],'For Ashgar');
   choice('fly','Flight',[['easy','Easy'],['heavy','Heavy']],'Heavy keeps its momentum');
+  choice('suit','Suit colour',[['blue','Blue','#1f4f9c'],['coal','Coal','#33343b'],['wine','Wine','#8a2334'],['moss','Moss','#2c7a4c'],['violet','Violet','#6a45b4'],['bone','Bone','#d9ccb4'],['copper','Copper','#c07a3e']]);
+  choice('cape','Cape colour',[['ash','Ash','#5a6478'],['coal','Coal','#26262c'],['bone','Bone','#dccfb8'],['moss','Moss','#356a48'],['violet','Violet','#58408e'],['copper','Copper','#b0713a']]);
   choice('flow','Swing style',[[true,'Flowing'],[false,'Simulation']],'Simulation is harder');
 
   /* ---------- controls page ---------- */
@@ -131,7 +133,7 @@ export function createHud(store,actions={}){
   addEventListener('cl-padset',()=>{if(page==='controls'&&!tabI)tab(0)});
   const TOUCH=[['swing','Swing','Hold. Slide on it to look round'],['jump','Jump','In a swing: let go and leap'],['zip','Zip','Fly to the marked point'],['reel','Reel','Hold to shorten the cable'],['dive','Dive','Hold to fall faster'],['trick','Trick','Hold in the air'],['attack','Attack','Tap again for a combo'],['heavy','Heavy','Slow, breaks a guard'],['dodge','Dodge','Tap when the ring closes'],['run','Run','Hold on roofs and streets']];
   const KEYSL=[['W A S D','Move'],['Mouse','Camera'],['Shift, left mouse','Hold to swing, or to run'],['Space','Jump, let go of the cable'],['Q','Zip to the marked point'],['R','Reel in the cable'],['C','Dodge, hold to dive'],['T','Hold for air tricks'],['E','Attack'],['F','Heavy blow'],['V','Reset the camera'],['Esc','Pause']];
-  const ASH=[['boost','Boost','Hold to fly fast','RT','Shift'],['beams','Beams','Hold to burn, let them cool','LT','Q'],['fly','Fly','Take off, hold to climb','A','Space'],['guard','Guard','Hold to block attacks','B','C'],['down','Down','Hold to sink and land','L3','C'],['punch','Punch','Walls, cars and machines','X','E'],['slam','Slam','In the air: crash down','Y','F'],['clap','Clap','On the ground: thunder clap','Y','F'],['freeze','Freeze','Hold to breathe frost','LB','T'],['grab','Grab','Lift a car, press to throw','RB','R']];
+  const ASH=[['boost','Boost','Hold to fly fast','RT','Shift'],['beams','Beams','Hold on: they grow and cut houses','LT','Q'],['fly','Fly','Take off, hold to climb','A','Space'],['guard','Guard','Hold to block attacks','B','C'],['down','Down','Hold to sink and land','L3','C'],['punch','Punch','Walls, cars and machines','X','E'],['slam','Slam','In the air: crash down','Y','F'],['clap','Clap','On the ground: thunder clap','Y','F'],['freeze','Freeze','Hold to breathe frost','LB','T'],['grab','Grab','Lift cars and people, tear tanks','RB','R']];
   const tabs=['Controller','Touch','Keyboard','Ashgar'].map((t,i)=>{const b=mk('button','',t);b.tabIndex=-1;b.addEventListener('click',()=>{tab(i);act('ui')});$('tabs').append(b);return b});let tabI=0;
   $('tabs').tabIndex=-1;$('tabs').dataset.nav='';$('tabs')._adj=d=>tab(cl(tabI+d,0,3));$('tabs')._ok=()=>tab((tabI+1)%4);
   function tab(i){tabI=i;tabs.forEach((b,j)=>b.classList.toggle('on',i===j));const c=$('cbody');if(!i){padPage(c);return}
@@ -164,7 +166,7 @@ export function createHud(store,actions={}){
     const hp=Math.round(cl(d.hp==null?100:d.hp,0,100));vis('hp',E.hp,d.mode!=='free'||hp<100);if(ch('hp',hp)){E.hpI.style.transform='scaleX('+hp/100+')';E.hp.classList.toggle('low',hp<=30)}
     const ob=d.objective||'';if(ch('ob',ob)){E.obj.hidden=!ob;E.obj.textContent=ob}
     const w=d.wave||0,f=d.foes==null?-1:d.foes;vis('wv',E.wv,w>0);if(w>0&&(ch('w',w)|ch('f',f))){E.wv.textContent='';E.wv.append(mk('b','','Wave '+w));if(f>=0)E.wv.append(mk('span','',f===0?'All down':f+' left'))}
-    const dh=d.droneHp==null?-1:Math.round(cl(d.droneHp)*100);const bs=d.boss||null;vis('dr',E.dr,dh>=0||!!bs);if(ch('bn',bs?bs.name+(bs.froz?'!':''):'')){E.dr.classList.toggle('boss',!!bs);E.drS.textContent=bs?bs.name+(bs.froz?', frozen':''):'Drone'}if(bs){const q=Math.round(bs.hp*200);if(ch('dh',q))E.drI.style.transform='scaleX('+q/200+')';const m=Math.round(bs.arm*50);if(ch('ba',m)){E.drA.hidden=!m;E.drA.style.transform='scaleX('+m/50+')'}if(ch('rn',d.round))E.drR.textContent='Round '+d.round}else if(dh>=0&&ch('dh',dh))E.drI.style.transform='scaleX('+dh/100+')';
+    const dh=d.droneHp==null?-1:Math.round(cl(d.droneHp)*100);const bs=d.boss||null;vis('dr',E.dr,dh>=0||!!bs);if(ch('bn',bs?bs.name+(bs.froz?'!':''):'')){E.dr.classList.toggle('boss',!!bs);E.drS.textContent=bs?bs.name+(bs.froz?', frozen':''):'Drone'}if(bs){const q=Math.round(bs.hp*200);if(ch('dh',q))E.drI.style.transform='scaleX('+q/200+')';const m=Math.round(bs.arm*50);if(ch('ba',m)){E.drA.hidden=!m;E.drA.style.transform='scaleX('+m/50+')'}if(ch('rn',d.round))E.drR.textContent=typeof d.round==='string'?d.round:'Round '+d.round}else if(dh>=0&&ch('dh',dh))E.drI.style.transform='scaleX('+dh/100+')';
     const sc=T||d.score==null||d.mode==='free'&&!d.score?-1:Math.round(d.score),tm=T||d.time==null||d.mode==='free'?-1:Math.floor(d.time);vis('sc',E.sc,sc>=0||tm>=0);
     if(ch('sc',sc)|ch('tm',tm)){E.sc.textContent='';if(tm>=0){const e=mk('div');e.append(mk('span','','Time'),mk('b','',clock(tm)));E.sc.append(e)}if(sc>=0){const e=mk('div');e.append(mk('span','','Score'),mk('b','',sc.toLocaleString('en')));E.sc.append(e)}}
     const co=d.combo>1?d.combo|0:0;vis('cb',E.cb,co>0);if(co&&ch('co',co)){const up=co>(was.coP||0);was.coP=co;E.cbN.textContent=co;if(up)bump(E.cb)}else if(!co)was.coP=0,was.co=0;
@@ -187,7 +189,7 @@ export function createHud(store,actions={}){
 
   function results(d={}){const s=$('results'),r=q(s,'.rt');q(s,'h2').textContent=d.title||(d.win===false?d.mode==='titan'?'Ashgar falls':'Not this time':d.mode==='chase'?'Drone down':d.mode==='fight'?'Docks cleared':d.mode==='titan'?'The city lies open':'Run complete');r.textContent='';
     for(const o of d.rows||[]){const e=mk('div');e.append(mk('span','',o.label),mk('b','',o.value));r.append(e)}
-    if(d.best&&best(d.mode,d.best.value,d.best.text,d.best.better))r.append(mk('div','best','New best'));r.classList.toggle('many',r.children.length>4);{const b=s.querySelector('[data-do=first]');b.hidden=d.mode!=='duel';if(d.mode==='duel')b.setAttribute('data-nav','');else b.removeAttribute('data-nav')}r.hidden=!r.children.length}
+    if(d.best&&best(d.mode,d.best.value,d.best.text,d.best.better))r.append(mk('div','best','New best'));r.classList.toggle('many',r.children.length>4);{const b=s.querySelector('[data-do=first]');const fb=d.mode==='duel'||d.mode==='story';b.hidden=!fb;b.textContent=d.mode==='story'?'From mission 1':'From round 1';if(fb)b.setAttribute('data-nav','');else b.removeAttribute('data-nav')}r.hidden=!r.children.length}
   function screen(n,d){busy=false;if(d&&d.mode&&d.mode!==mode){mode=d.mode;glyphs()}const p=cur;cur=n;body.dataset.screen=n;
     if(n==='loading'){show('loading');const f=d&&d.progress||0;q($('loading'),'.fill').style.strokeDashoffset=1-cl(f);if(d&&d.text)$('ldt').textContent=d.text;return}
     if(n==='play'){show('play');if(p!=='pause'){toast('');hint()}return}
