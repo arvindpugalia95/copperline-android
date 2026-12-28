@@ -17,7 +17,7 @@ with sync_playwright() as p:
   lab=lambda:e("(document.querySelector('.scr:not([hidden]) .sel')||{}).textContent||''")
   st(g);ok(lab().startswith('Free'),'menu first focus '+lab())
   def tap(i):e(f'B({i},1)');r=st(g);e(f'B({i},0)');st(g);return r
-  tap(13);ok(lab().startswith('Dock'),'dpad down '+lab());tap(13);ok(lab().startswith('Drone'),'down2 '+lab());tap(13);ok(lab().startswith('Ashgar'),'down ashgar '+lab());tap(13);ok(lab().startswith('Super'),'down villains '+lab());tap(13);ok(lab()=='Settings','down3 '+lab());tap(15);ok(lab()=='Controls','right '+lab());tap(14);ok(lab()=='Settings','left '+lab())
+  tap(13);ok(lab().startswith('Dock'),'dpad down '+lab());tap(13);ok(lab().startswith('Drone'),'down2 '+lab());tap(13);ok(lab().startswith('Ashgar'),'down ashgar '+lab());tap(13);ok(lab().startswith('Story'),'down story '+lab());tap(13);ok(lab().startswith('Super'),'down villains '+lab());tap(13);ok(lab()=='Settings','down3 '+lab());tap(15);ok(lab()=='Controls','right '+lab());tap(14);ok(lab()=='Settings','left '+lab())
   ok(e("document.body.dataset.source")=='pad','source pad');ok(e("getComputedStyle(document.activeElement).outlineStyle")=='solid','focus ring')
   tap(0);ok(e("document.body.dataset.page")=='settings','A opens settings');ok(lab().startswith('Touch camera'),'settings focus '+lab())
   tap(15);ok(abs(e("T.store.get('camSpeed')")-1.1)<1e-6,'slider right');tap(14);tap(14);ok(abs(e("T.store.get('camSpeed')")-.9)<1e-6,'slider left')
@@ -134,8 +134,8 @@ with sync_playwright() as p:
   g=page(PAD%('standard','[0,0,0,0]',17));e=g.evaluate;st(g);e("document.querySelector('#menu [data-go=settings]').click()");lb=lambda:e("document.querySelector('.sr.sel .lb').textContent")
   def tap(i):e(f'B({i},1)');st(g);e(f'B({i},0)');st(g)
   names=[]
-  for _ in range(10):names.append(lb());tap(13)
-  ok([n[:6]for n in names]==['Touch ','Right ','Right ','Invert','Volume','Music','Graphi','Auto-a','Flight','Swing '],f'settings order {names}')
+  for _ in range(12):names.append(lb());tap(13)
+  ok([n[:6]for n in names]==['Touch ','Right ','Right ','Invert','Volume','Music','Graphi','Auto-a','Flight','Suit c','Cape c','Swing '],f'settings order {names}')
   tap(12)
   while not lb().startswith('Auto'):tap(12)
   tap(14);ok(e("T.store.get('aim')")==1,'aim light');tap(14);ok(e("T.store.get('aim')")==0,'aim off');tap(13);tap(15);ok(e("T.store.get('fly')")=='heavy','fly heavy');ok(e("JSON.stringify(T.log.filter(l=>l[0]=='setting').map(l=>l.slice(1)))")=='[["aim",1],["aim",0],["fly","heavy"]]','actions')
