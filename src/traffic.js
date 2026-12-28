@@ -3,9 +3,9 @@
 import * as T from 'three';
 import {haze} from './env.js';
 import {cl,lerp,rr,damp,angd,smooth} from './util.js';
-import {Rig,Mt,TW,PAR,machineMaterial,eul,mul,floorIn} from './army.js';
+import {createHalves,Rig,Mt,TW,PAR,machineMaterial,eul,mul,floorIn} from './army.js';
 const PI=Math.PI,abs=Math.abs,sin=Math.sin,cos=Math.cos,min=Math.min,max=Math.max,sqrt=Math.sqrt,hyp=(a,b,c=0)=>Math.sqrt(a*a+b*b+c*c);
-const N=22,F0=8;                                            // rows; parts 8.. are the far shapes
+const N=32,NH=8,NT=N+NH,F0=8;                                            // rows; parts 8.. are the far shapes
 const BODY=[.30,.22,0,5],TRIM=[.42,.8,0,0],DULL=[.85,.05,0,-1],GLASS=[.10,.85,0,-1],LAMP=[.5,0,1.5,0],STOP=[.5,0,1.5,7],TL=[.5,0,2.4,8],TR=[.5,0,2.4,9],CREAMP=[.36,.12,0,-1];
 const DARK='#17161a',STEEL='#85807a',GL='#3a4a52',CREAM='#e4d8bc',WARM='#fff0cc',RED='#ff2c16',AMB='#ff9a2c';
 const TYPES={car:{L:2.2,W:.93,H:1.45,wb:2.7,wr:.33,zf:1.38,zr:-1.32,xw:.83,hp:60,m:1},taxi:{L:2.2,W:.93,H:1.45,wb:2.7,wr:.33,zf:1.38,zr:-1.32,xw:.83,hp:60,m:1},van:{L:2.45,W:.98,H:2.1,wb:3.05,wr:.36,zf:1.55,zr:-1.5,xw:.86,hp:80,m:1.6},bus:{L:4.7,W:1.24,H:3,wb:5.4,wr:.47,zf:3.0,zr:-2.5,xw:1.06,hp:150,m:3.4}};
@@ -24,13 +24,13 @@ function carGeo(){const R=new Rig();for(let i=0;i<9;i++)R.pivot(i,0,0,0);const W
   wheels(R,'car',1);
   // taxi: round lantern in a small cage, cream band on the doors
   R.lathe([[.0,-.02],[.15,-.02],[.16,.02],[.13,.03]],12,Mt(0,1.49,-.05),5,DARK,DULL);R.lathe([[.11,.03],[.135,.10],[.11,.19],[.05,.225],[0,.23]],12,Mt(0,1.49,-.05),5,AMB,[.5,0,2.3,0]);for(let i=0;i<4;i++){const a=i*PI/2+.4;R.rod([sin(a)*.145,1.50,cos(a)*.145-.05],[sin(a)*.05,1.735,cos(a)*.05-.05],.009,4,5,DARK,DULL)}
-  for(const q of[1,-1])R.box(.012,.12,1.9,.004,Mt(q*.913,.60,-.02),5,CREAM,CREAMP);return R.build(N,.55)}
+  for(const q of[1,-1])R.box(.012,.12,1.9,.004,Mt(q*.913,.60,-.02),5,CREAM,CREAMP);return R.build(NT,.55)}
 /** delivery van: blunt nose, high box, cream lower band */
 function vanGeo(){const R=new Rig();for(let i=0;i<9;i++)R.pivot(i,0,0,0);const s=(z,w,y0,yt,wt,cr=.05)=>({z,p:[[0,y0],[w*.86,y0],[w,y0+.10],[w,.62],[w,.98],[lerp(w,wt,.55),lerp(.98,yt,.55)],[wt,yt-.10],[wt*.88,yt-.01],[wt*.45,yt+cr],[0,yt+cr]]});
   R.skin([s(-2.38,.86,.40,1.90,.78,.03),s(-2.30,.92,.30,2.0,.83),s(-1.4,.95,.27,2.05,.85),s(-.1,.95,.26,2.06,.85),s(.55,.95,.26,2.05,.84),s(.68,.95,.26,2.04,.84),s(1.20,.94,.26,1.93,.80),s(1.80,.92,.27,1.20,.78,.04),s(2.20,.87,.31,1.02,.74,.03),s(2.36,.78,.40,.90,.66,.02)],null,0,'#ffffff',BODY,(x,y,z,nx,ny,nz)=>z>1.2&&z<1.8&&y>1.08&&ny<.9||z>.68&&z<1.2&&y>1.02&&y<1.86&&abs(nx)>.5?[GL,GLASS]:y<.62&&abs(nx)>.6?[CREAM,CREAMP]:0);
   for(const q of[1,-1]){R.box(.24,.17,.08,.04,Mt(q*.60,.78,2.34),0,WARM,LAMP);R.box(.10,.12,.06,.02,Mt(q*.77,.78,2.28),0,AMB,q>0?TL:TR);R.box(.10,.34,.05,.02,Mt(q*.80,1.0,-2.36),0,RED,STOP);R.box(.10,.12,.05,.02,Mt(q*.80,.74,-2.36),0,AMB,q>0?TL:TR);R.box(.12,.22,.10,.03,Mt(q*1.03,1.28,1.18),0,DARK,DULL);R.box(.02,.03,1.5,.008,Mt(q*.955,1.12,-.95),0,STEEL,TRIM);for(const z of[1.55,-1.5])R.cyl(.43,.43,.05,12,Mt(q*.935,.37,z,0,0,PI/2),0,'#0b0b0d',DULL)}
   R.box(1.6,.13,.10,.04,Mt(0,.40,2.36),0,DARK,DULL);R.box(1.6,.13,.10,.04,Mt(0,.42,-2.40),0,DARK,DULL);R.box(.80,.16,.04,.015,Mt(0,.62,2.37),0,'#0e0e10',DULL);R.box(.02,1.35,.02,.006,Mt(0,1.18,-2.40),0,DARK,DULL);for(const x of[-.42,.42])R.box(.5,.42,.02,.01,Mt(x,1.55,-2.385),0,GL,GLASS);R.box(.46,.12,.03,.01,Mt(0,.62,-2.41),0,CREAM,DULL);R.box(1.5,.1,4,.04,Mt(0,.27,0),0,'#101012',DULL);for(const x of[-.5,.5])R.box(.05,.05,2.2,.02,Mt(x,2.15,-.8),0,DARK,DULL);
-  wheels(R,'van',1);return R.build(N,.5)}
+  wheels(R,'van',1);return R.build(NT,.5)}
 /** harbour bus: round-ended, two-colour, tall windows, a lamp-lit route board without words */
 function busGeo(){const R=new Rig();for(let i=0;i<9;i++)R.pivot(i,0,0,0);const s=(z,w,yt,y0=.38)=>({z,p:[[0,y0],[w*.9,y0],[w,y0+.12],[w,.95],[w,1.22],[w*.985,2.18],[w*.95,yt-.22],[w*.72,yt-.04],[0,yt]]}),st=[s(-4.68,.84,2.62,.5),s(-4.58,1.02,2.78),s(-4.2,1.18,2.90)],P=[-3.95,-2.75,-2.6,-1.4,-1.25,-.05,.10,1.30,1.45,2.65,2.80,3.55];for(const z of P)st.push(s(z,1.22,2.95));st.push(s(3.70,1.21,2.94),s(4.30,1.16,2.88),s(4.58,1.0,2.74),s(4.70,.80,2.50,.5));
   const pil=z=>{for(let i=1;i<P.length;i+=2)if(z>P[i]&&z<(P[i+1]??3.7))return true;return z<P[0]&&z>-4.2};
@@ -38,7 +38,7 @@ function busGeo(){const R=new Rig();for(let i=0;i<9;i++)R.pivot(i,0,0,0);const s
   for(const q of[1,-1]){R.ball(.14,9,Mt(q*.72,.86,4.62,0,0,0,1,1,.5),0,WARM,LAMP);R.box(.12,.10,.06,.02,Mt(q*.94,.86,4.52),0,AMB,q>0?TL:TR);R.box(.12,.30,.06,.02,Mt(q*.86,1.0,-4.60),0,RED,STOP);R.box(.12,.10,.06,.02,Mt(q*.86,.76,-4.60),0,AMB,q>0?TL:TR);R.box(.08,.34,.16,.03,Mt(q*1.36,1.9,4.05),0,DARK,DULL);R.rod([q*1.18,2.2,4.1],[q*1.36,2.1,4.05],.02,4,0,DARK,DULL);for(const z of[3.0,-2.5])R.cyl(.58,.58,.05,14,Mt(q*1.20,.50,z,0,0,PI/2),0,'#0b0b0d',DULL)}
   for(const z of[1.95,-3.35])R.box(.03,1.75,1.05,.02,Mt(-1.225,1.38,z),0,DARK,DULL),R.box(.035,1.45,.42,.02,Mt(-1.232,1.45,z-.25),0,GL,GLASS),R.box(.035,1.45,.42,.02,Mt(-1.232,1.45,z+.25),0,GL,GLASS);
   R.box(1.3,.24,.05,.02,Mt(0,2.42,4.58,-.25),0,'#ffcf80',[.5,0,1.1,0]);R.box(2.1,.16,.12,.05,Mt(0,.48,4.68),0,STEEL,TRIM);R.box(2.1,.16,.12,.05,Mt(0,.50,-4.68),0,STEEL,TRIM);R.box(1.2,.42,.05,.02,Mt(0,.95,-4.68),0,DARK,DULL);R.box(1.5,.22,2.2,.08,Mt(0,3.02,-1.4),0,CREAM,CREAMP);R.box(2.1,.1,8.6,.04,Mt(0,.40,0),0,'#101012',DULL);
-  wheels(R,'bus',1);return R.build(N,.4)}
+  wheels(R,'bus',1);return R.build(NT,.4)}
 /** far shapes of all three in one mesh: parts 8, 9, 10. Unused ones collapse to nothing. */
 function farGeo(){const R=new Rig();for(let i=0;i<F0+3;i++)R.pivot(i,0,0,0);
   const W=(p,z,w,r)=>{for(const k of z)for(const q of[1,-1])R.cyl(r,r,.2,6,Mt(q*w,r,k,0,0,PI/2),p,DARK,DULL)};
@@ -47,20 +47,21 @@ function farGeo(){const R=new Rig();for(let i=0;i<F0+3;i++)R.pivot(i,0,0,0);
   const b=(z,w,y)=>({z,p:[[0,.4],[w,.4],[w,1.22],[w,2.2],[w*.8,y],[0,y]]});R.skin([b(-4.65,.95,2.75),b(-4.2,1.2,2.95),b(4.2,1.18,2.92),b(4.68,.92,2.65)],null,F0+2,'#ffffff',BODY,(x,y,z,nx,ny)=>y>1.22&&y<2.2&&ny<.6?[GL,GLASS]:y>2.2?[CREAM,CREAMP]:0);
   W(F0,[1.38,-1.32],.84,.33);W(F0+1,[1.55,-1.5],.88,.36);W(F0+2,[3,-2.5],1.12,.47);
   for(const[p,y,zf,zr,x]of[[F0,.64,2.17,-2.17,.55],[F0+1,.80,2.37,-2.39,.62],[F0+2,.88,4.66,-4.64,.74]])for(const q of[1,-1]){R.add(new T.PlaneGeometry(.3,.15),Mt(q*x,y,zf+.03),p,WARM,LAMP);R.add(new T.PlaneGeometry(.3,.15),Mt(q*x,y+.08,zr-.03,0,PI),p,RED,STOP)}
-  return R.build(N,.6)}
+  return R.build(NT,.6)}
 
 const PAINT=['#7c2f22','#38505c','#c9bda4','#2c2e33','#5f6b4e','#a8703a','#8a8f92','#4a3350','#b8a27a','#23413c','#93584a','#d8d2c4'],VANP=['#c8bca2','#5a7078','#8a4a30','#54604c','#b0a898'],BUSP=['#2f5d62','#8a3a2a','#3f4f7a'],TAXI='#5a2c4a';
 const Vt=new T.Vector3(),Vn=new T.Vector3(),Va=new T.Vector3(),Vb=new T.Vector3(),Qx=new T.Quaternion(),Qy=new T.Quaternion(),Mx=new T.Matrix4(),Sx=new T.Vector3(),EU=new T.Euler(),UPV=new T.Vector3(0,1,0),VC=new T.Color(),noop=()=>{};
 
 export function createTraffic(scene,city,hooks={}){
-  const H={sfx:noop,eject:noop,down:noop,spark:noop,boom:noop,...hooks},data=new Float32Array(TW*N*4),tB=new T.DataTexture(data,TW,N,T.RGBAFormat,T.FloatType);tB.needsUpdate=true;
+  const H={sfx:noop,eject:noop,down:noop,spark:noop,boom:noop,...hooks},data=new Float32Array(TW*NT*4),tB=new T.DataTexture(data,TW,NT,T.RGBAFormat,T.FloatType);tB.needsUpdate=true;
   const {rm,rd}=machineMaterial({value:tB},city.sunPatch),mk=(g,cast)=>{const o=new T.Mesh(g,rm);o.customDepthMaterial=rd;o.castShadow=cast;o.receiveShadow=true;o.frustumCulled=false;o.visible=false;scene.add(o);return o};
   const near={car:mk(carGeo(),false),van:mk(vanGeo(),false),bus:mk(busGeo(),false)},far=mk(farGeo(),true);let nFar=0,nCast=0;far.onBeforeShadow=()=>{far.geometry.instanceCount=nCast};far.onAfterShadow=()=>{far.geometry.instanceCount=nFar};
   const bm=new T.MeshBasicMaterial({color:'#0d0a10',transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});bm.name='tblob';haze(bm,s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position.xz*2.;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vQ;').replace('#include <opaque_fragment>','{vec2 a=abs(vQ);float q=max(0.,1.-pow(a.x*a.x*a.x+a.y*a.y*a.y,.3333));diffuseColor.a=q*q*(3.-2.*q)*.78;}\n#include <opaque_fragment>')});
   const blob=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),bm,N);blob.frustumCulled=false;blob.renderOrder=1;blob.count=0;blob.visible=false;scene.add(blob);
 
-  // ---- street net
-  const SX=[],SZ=[];for(const s of city.streets||[])if(s.w>7)(s.axis==='z'?SX:SZ).push(s);SX.sort((a,b)=>a.c-b.c);SZ.sort((a,b)=>a.c-b.c);
+  const halves=createHalves(data,N,NH,city,{...H,dust:hooks.dust||noop,smoke:hooks.smoke});
+  // ---- street net of the island he is on
+  const SX=[],SZ=[];let dist=0;const net=l=>{SX.length=SZ.length=0;for(const s of l||[])if(s.w>7)(s.axis==='z'?SX:SZ).push(s);SX.sort((a,b)=>a.c-b.c);SZ.sort((a,b)=>a.c-b.c)};net(city.streets);
   const ST=ax=>ax?SZ:SX,laneOf=(s,t)=>t==='bus'?cl(s.w*.17,1.55,2.4):cl(s.w*.185,1.75,3.0);     // ax 0: street runs along z, 1: along x
   const list=[],pool=[];let time=0,first=true,gate=0,hornT=2;const danger={x:0,z:0,r:0,t:0},tmp=[],RH={};
   for(let i=0;i<N;i++)pool.push({row:i,used:false,type:'car',g:'car',pos:new T.Vector3(),vel:new T.Vector3(),yaw:0,r:1.6,alive:false,gap:2.6,hp:0,state:'off',ax:0,si:0,dir:1,t:0,lane:2,lat:0,latT:0,v:0,vmax:12,acc:0,steer:0,wheel:0,roll:0,pitch:0,rollV:0,pitchV:0,dive:0,brake:0,sig:0,turn:null,tu:0,next:0,stop:0,wait:0,obs:1e9,obT:0,scare:0,honk:0,ice:0,iceT:0,frozen:false,flash:0,paint:new T.Color(),
@@ -153,16 +154,18 @@ export function createTraffic(scene,city,hooks={}){
 
   // ---- reactions
   function blow(e,vx,vy,vz,up){e.flash=1;if(e.state==='fly'){const m=1/sqrt(TYPES[e.type].m);e.rest=false;e.vel.x+=vx*m;e.vel.y+=vy*m;e.vel.z+=vz*m;e.w.x+=rr(-1,1);e.w.z+=rr(-1,1);if(!e.burn)e.age=min(e.age,2);return}if(!e.left&&Math.random()<.35&&up<9){H.eject(e.pos.x+cos(e.yaw)*2,0,e.pos.z-sin(e.yaw)*2);e.left=true}throwCar(e,vx,vy,vz,rr(-1.5,1.5))}
-  function hitSphere(x,y,z,r,power,dx=0,dy=0,dz=0){let n=0;const dl=hyp(dx,dy,dz);for(let i=list.length-1;i>=0;i--){const e=list[i],K=TYPES[e.type],a=cl((x-e.pos.x)*sin(e.yaw)+(z-e.pos.z)*cos(e.yaw),-K.L,K.L),cx=e.pos.x+sin(e.yaw)*a,cz=e.pos.z+cos(e.yaw)*a,cy=e.pos.y+K.H*.5,d=hyp(cx-x,(cy-y)*.9,cz-z);if(d>r+K.W)continue;n++;let ux=e.pos.x-x,uz=e.pos.z-z;const l=hyp(ux,uz)||1,f=power*(1-.6*cl((d-K.W)/r));ux/=l;uz/=l;const k=dl>.1?.35:.8;blow(e,(ux*k+dx)*f,(.42+max(dy,0)*.8)*f,(uz*k+dz)*f,f)}return n}
+  function hitSphere(x,y,z,r,power,dx=0,dy=0,dz=0,ram=0){let n=0;const dl=hyp(dx,dy,dz);for(let i=list.length-1;i>=0;i--){const e=list[i],K=TYPES[e.type],a=cl((x-e.pos.x)*sin(e.yaw)+(z-e.pos.z)*cos(e.yaw),-K.L,K.L),cx=e.pos.x+sin(e.yaw)*a,cz=e.pos.z+cos(e.yaw)*a,cy=e.pos.y+K.H*.5,d=hyp(cx-x,(cy-y)*.9,cz-z);if(d>r+K.W)continue;n++;if(ram>62&&!(e.state==='fly'&&e.burn)){const l=hyp(dx,dz)||1;tear(e,-dz/l,.1,dx/l,7,dx*ram*.3,3,dz*ram*.3);continue}let ux=e.pos.x-x,uz=e.pos.z-z;const l=hyp(ux,uz)||1,f=power*(1-.6*cl((d-K.W)/r));ux/=l;uz/=l;const k=dl>.1?.35:.8;blow(e,(ux*k+dx)*f,(.42+max(dy,0)*.8)*f,(uz*k+dz)*f,f)}return n}
   const HR={t:0,e:null};
-  function hitRay(o,d,len,dmg){let b=null,bt=len;for(let i=0;i<list.length;i++){const e=list[i];if(e.state==='fly'&&e.burn)continue;const K=TYPES[e.type];
+  function hitRay(o,d,len,dmg,cut=0,all=false){let b=null,bt=len;const hits=[];for(let i=0;i<list.length;i++){const e=list[i];if(e.state==='fly'&&e.burn)continue;const K=TYPES[e.type];
       // slab test in the car's own frame
-      const s=sin(e.yaw),c=cos(e.yaw),x=o.x-e.pos.x,y=o.y-e.pos.y,z=o.z-e.pos.z,ox=x*c-z*s,oz=x*s+z*c,vx=d.x*c-d.z*s,vz=d.x*s+d.z*c;let t0=0,t1=bt;const ax=(p,v,h0,h1)=>{if(abs(v)<1e-6){if(p<h0||p>h1)t1=-1;return}let a=(h0-p)/v,q=(h1-p)/v;if(a>q){const m=a;a=q;q=m}if(a>t0)t0=a;if(q<t1)t1=q};ax(ox,vx,-K.W,K.W);ax(y,d.y,0,K.H);ax(oz,vz,-K.L,K.L);if(t0<=t1&&t1>=0&&t0<bt){bt=t0;b=e}}
-    if(!b)return null;HR.t=bt;HR.e=b;if(dmg>0){b.hp-=dmg;b.flash=.5;b.scare=4;b.burnK=cl(1-b.hp/TYPES[b.type].hp);if(b.hp<=0&&!b.burn){if(b.state==='fly')burnUp(b);else{const e=b,big=e.type==='bus'?8:6;Vt.copy(e.pos).y+=.8;const p=Vt.clone();if(!e.left){H.eject(e.pos.x+cos(e.yaw)*2.2,0,e.pos.z-sin(e.yaw)*2.2);e.left=true}throwCar(e,rr(-2,2),rr(5,7),rr(-2,2),rr(-1,1),true);H.boom(p,big,e.type)}}}return HR}
+      const s=sin(e.yaw),c=cos(e.yaw),x=o.x-e.pos.x,y=o.y-e.pos.y,z=o.z-e.pos.z,ox=x*c-z*s,oz=x*s+z*c,vx=d.x*c-d.z*s,vz=d.x*s+d.z*c;let t0=0,t1=bt;const ax=(p,v,h0,h1)=>{if(abs(v)<1e-6){if(p<h0||p>h1)t1=-1;return}let a=(h0-p)/v,q=(h1-p)/v;if(a>q){const m=a;a=q;q=m}if(a>t0)t0=a;if(q<t1)t1=q};ax(ox,vx,-K.W,K.W);ax(y,d.y,0,K.H);ax(oz,vz,-K.L,K.L);if(t0<=t1&&t1>=0&&t0<bt){if(all)hits.push(e);else{bt=t0;b=e}}}
+    const slash=e=>{const l=hyp(d.x,d.z)||1,a=rr(-.6,.6);tear(e,-d.z/l*cos(a),sin(a),d.x/l*cos(a),4,0,1.5,0)};if(all){for(const e of hits){e.hp-=dmg;e.flash=.5;e.burnK=cl(1-e.hp/TYPES[e.type].hp);if(e.hp<=0)slash(e)}return null}
+    if(!b)return null;HR.t=bt;HR.e=b;if(dmg>0){b.hp-=dmg;b.flash=.5;b.scare=4;b.burnK=cl(1-b.hp/TYPES[b.type].hp);if(b.hp<=0&&cut)slash(b);else if(b.hp<=0&&!b.burn){if(b.state==='fly')burnUp(b);else{const e=b,big=e.type==='bus'?8:6;Vt.copy(e.pos).y+=.8;const p=Vt.clone();if(!e.left){H.eject(e.pos.x+cos(e.yaw)*2.2,0,e.pos.z-sin(e.yaw)*2.2);e.left=true}throwCar(e,rr(-2,2),rr(5,7),rr(-2,2),rr(-1,1),true);H.boom(p,big,e.type)}}}return HR}
+  function tear(e,nx,ny,nz,sep,vx=0,vy=0,vz=0){if(!e.used||e.sink>0)return false;put(e,true);const K=TYPES[e.type],pt=new T.Vector3(e.pos.x,e.pos.y+K.H*.5,e.pos.z);halves.split(e.row,e.g,pt,nx,ny,nz,sep,vx,vy,vz,e.type==='bus'?3:1.5,K.H*.42);if(e.alive){if(!e.left&&Math.random()<.6)H.eject(e.pos.x+cos(e.yaw)*2,0,e.pos.z-sin(e.yaw)*2);H.down(e)}H.torn&&H.torn(pt,e.type,nx,ny,nz);release(e);return true}
   function chill(o,d,range,c,dt){let n=0;for(const e of list){if(!e.alive)continue;const x=e.pos.x-o.x,y=e.pos.y+.7-o.y,z=e.pos.z-o.z,l=hyp(x,y,z);if(l>range+2||(x*d.x+y*d.y+z*d.z)/(l||1)<c-1/(l+1))continue;e.iceT=1;e.ice=min(1,e.ice+dt*.9);n++;if(e.ice>=1&&!e.frozen){e.frozen=true;e.iceT=8;H.sfx('freeze',.8,e.pos)}}return n}
   function nearest(p,dir,range=60){let b=null,bs=1e9;const L=dir?hyp(dir.x,dir.y,dir.z):0;for(const e of list){if(!e.alive)continue;const x=e.pos.x-p.x,y=e.pos.y+.8-p.y,z=e.pos.z-p.z,d=hyp(x,y,z)||.01;if(d-e.r>range)continue;let s=d/range;if(L>.1){const c=(x*dir.x+y*dir.y+z*dir.z)/(d*L);if(c<.35&&d>e.r+2)continue;s=(1-c)*2.6+s*.7}if(s<bs){bs=s;b=e}}return b}
   function panic(p,r){danger.x=p.x;danger.z=p.z;danger.r=r;danger.t=5;for(const e of list){if(!e.alive)continue;const d=hyp(e.pos.x-p.x,e.pos.z-p.z);if(d<r){if(e.scare<=0){e.honk=rr(0,1.2);if(!e.turn&&e.state==='drive')e.wake=1}e.scare=max(e.scare,rr(4,8))}}}
-  function clear(){while(list.length)release(list[0]);for(const k in near)near[k].visible=false;far.visible=blob.visible=false;blob.count=0;danger.t=0;first=true;nFar=nCast=0}
+  function clear(){halves.clear();while(list.length)release(list[0]);for(const k in near)near[k].visible=false;far.visible=blob.visible=false;blob.count=0;danger.t=0;first=true;nFar=nCast=0}
 
   // ---- drawing
   const LR=new Float64Array(9),WR=new Float64Array(9),QM=(m,q)=>{const x=q.x,y=q.y,z=q.z,w=q.w;m[0]=1-2*(y*y+z*z);m[1]=2*(x*y+z*w);m[2]=2*(x*z-y*w);m[3]=2*(x*y-z*w);m[4]=1-2*(x*x+z*z);m[5]=2*(y*z+x*w);m[6]=2*(x*z+y*w);m[7]=2*(y*z-x*w);m[8]=1-2*(x*x+y*y)};
@@ -175,9 +178,10 @@ export function createTraffic(scene,city,hooks={}){
   function draw(cam){for(const k in near)near[k].geometry.instanceCount=0;const fr=far.geometry.attributes.row.array;let b=0,nn=0;nFar=0;
     for(let i=0;i<list.length;i++){const e=list[i];e.cd=hyp(e.pos.x-cam.x,e.pos.y-cam.y,e.pos.z-cam.z);e.nr=e.cd<(e.g==='bus'?70:52);if(!e.nr)fr[nFar++]=e.row}nCast=nFar;for(let i=0;i<list.length;i++){const e=list[i];if(e.nr){const g=near[e.g].geometry;g.attributes.row.array[g.instanceCount++]=e.row;fr[nCast++]=e.row}put(e,e.nr);
       if(e.state!=='fly'||e.rest){const K=TYPES[e.type];Qx.setFromAxisAngle(UPV,e.yaw);if(e.state==='fly'){Vn.set(0,0,1).applyQuaternion(e.q);Qx.setFromAxisAngle(UPV,Math.atan2(Vn.x,Vn.z))}Mx.compose(Vt.set(e.pos.x,.035,e.pos.z),Qx,Sx.set((K.W*2+.75)*(1-cl(e.sink)),1,(K.L*2+.9)*(1-cl(e.sink))));blob.setMatrixAt(b++,Mx)}}
+    for(const h of halves.list)if(h.on){const g=near[h.key].geometry;g.attributes.row.array[g.instanceCount++]=h.row}
     for(const k in near){const g=near[k].geometry;near[k].visible=g.instanceCount>0;g.attributes.row.needsUpdate=true}far.geometry.instanceCount=nFar;far.visible=nCast>0;far.geometry.attributes.row.needsUpdate=true;blob.count=b;blob.visible=b>0;blob.instanceMatrix.needsUpdate=true;tB.needsUpdate=true}
 
-  function update(dt,S,cam){dt=min(dt,.05);if(!(dt>0))return;time+=dt;danger.t-=dt;T_.S=S;cam=cam||S.pos;gate-=dt;
+  function update(dt,S,cam){dt=min(dt,.05);if(!(dt>0))return;time+=dt;danger.t-=dt;T_.S=S;cam=cam||S.pos;gate-=dt;halves.step(dt);if(city.here){const k=city.here(S.pos.x,S.pos.z);if(k!==dist){dist=k;for(let i=list.length;i--;)release(list[i]);net(city.districts[k].streets);first=true}}
     if(first){for(let i=0;i<60&&list.length<N-1;i++)spawn(S,cam);first=false}else if(gate<=0&&list.length<N-1&&S.pos.y<230){gate=.3;spawn(S,cam)}
     for(let i=list.length-1;i>=0;i--){const e=list[i];if(!e)continue;e.flash=max(0,e.flash-dt*7);const d=hyp(e.pos.x-S.pos.x,e.pos.z-S.pos.z);if(d>205||d>165&&e.state!=='drive'){release(e);continue}
       if(e.ice>0){if(e.frozen){e.iceT-=dt;if(e.iceT<0){e.frozen=false;e.ice=.7;e.iceT=0}}else{e.iceT-=dt;if(e.iceT<0)e.ice=max(0,e.ice-dt*.35)}}
@@ -185,4 +189,4 @@ export function createTraffic(scene,city,hooks={}){
       if(e.state==='left'){e.v=max(0,e.v-9*dt);e.brake=.4;e.age+=dt;e.pitch=damp(e.pitch,0,5,dt);e.roll=damp(e.roll,0,5,dt);if(e.age>26&&d>45&&!seen(S,cam,e.pos.x,e.pos.z)){release(e)}continue}
       drive(e,dt*(1-e.ice*.5),S)}
     draw(cam)}
-  const T_={list,update,hitSphere,hitRay,chill,nearest,panic,clear,meshes:{...near,far,blob},others:null,people:null,S:null,_danger:danger,_throw:throwCar,_eject:eject,_data:data};return T_}
+  const T_={tear,halves,list,update,hitSphere,hitRay,chill,nearest,panic,clear,meshes:{...near,far,blob},others:null,people:null,S:null,_danger:danger,_throw:throwCar,_eject:eject,_data:data};return T_}
