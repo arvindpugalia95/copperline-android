@@ -35,7 +35,9 @@ wait_ready
 for i in $(seq 20); do sleep 8; shot 1-menu; python3 /tmp/drawn.py shots/1-menu.png && break; done; note "menu drawn after $i tries"; adb logcat -d -s Copperline | grep -i 'depth step\|error\|GL' | head >> shots/steps.txt; python3 /tmp/drawn.py shots/1-menu.png || { keep_=1; adb logcat -d | grep -i 'copperline\|chromium\|GL' | tail -80 >> shots/steps.txt; echo 'menu stays black'; exit 1; }
 W=915; H=412
 hold(){ adb shell input swipe $((W*$1/1000)) $((H*$2/1000)) $((W*$1/1000)) $((H*$2/1000-2)) $3; }
-for i in 1 2 3 4; do clear; hold 200 235 150; sleep 12; log "start free" && break; done
+# Screens: heroes (Calder 200,287  Ashgar 200,490  Jadrik 200,700  Play 850,880), then his modes (200 at 340, 530, 710; Change hero 87,920)
+hero(){ clear; hold 87 920 150; sleep 7; clear; hold 200 $1 150; sleep 9; [ -n "$2" ] && shot $2; hold 850 880 150; sleep 7; clear; }
+for i in 1 2 3 4; do clear; hold 850 880 150; sleep 8; hold 200 340 150; sleep 12; log "start free" && break; done
 sleep 20; shot 2-start
 adb shell input swipe $((W*110/1000)) $((H*780/1000)) $((W*110/1000)) $((H*600/1000)) 9000; shot 3-run
 hold 800 860 300; hold 912 800 9000; shot 4-swing
@@ -43,13 +45,13 @@ hold 912 800 12000; shot 5-swing
 adb shell input keyevent BACK; sleep 12; shot 6-pause
 keep(){ adb logcat -d | grep -E " Copperline:|FATAL|ANR in|Fatal signal|Process $A" | tail -60 >> shots/log.txt; }
 # The super villains, then the flying hero, by way of the main menu
-for i in 1 2 3; do clear; hold 200 790 150; sleep 8; clear; hold 240 800 150; sleep 12; log "start duel" && break; done
+for i in 1 2 3; do clear; hold 200 790 150; sleep 8; hero 700 h1-jadrik; hold 240 710 150; sleep 12; log "start duel" && break; done
 sleep 45; shot v1-villain; hold 926 422 6000; shot v2-villain; log "start duel" && note "villains started"
 adb shell input keyevent BACK; sleep 12
-for i in 1 2 3; do clear; hold 200 790 150; sleep 8; clear; hold 240 687 150; sleep 12; log "start story" && break; done
+for i in 1 2 3; do clear; hold 200 790 150; sleep 8; clear; hold 240 530 150; sleep 12; log "start story" && break; done
 sleep 25; shot s1-story; log "start story" && note "story started"
 adb shell input keyevent BACK; sleep 12
-for i in 1 2 3; do clear; hold 200 790 150; sleep 8; shot t0-menu; hold 240 573 150; sleep 12; log "start titan" && break; done
+for i in 1 2 3; do clear; hold 200 790 150; sleep 8; hero 490 t0-menu; hold 240 340 150; sleep 12; log "start titan" && break; done
 sleep 25; shot t1-ashgar
 hold 804 876 9000; shot t2-hover
 hold 926 422 9000; shot t3-beams
