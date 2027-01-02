@@ -6,15 +6,18 @@
 //   drift             where the player really goes compared with a straight line: he aims there
 //   edge              the player wins fast and unhurt: up. He loses: down
 import {cl,lerp} from './util.js';
-export const KINDS=['beam','punch','slam','clap','car','dash','ice'];
-export const LABEL={beam:'beams',punch:'punches',slam:'slam',clap:'clap',car:'thrown cars',dash:'ramming',ice:'freeze'};
+export const KINDS=['beam','punch','slam','clap','car','dash','ice','volley'];
+export const LABEL={beam:'beams',punch:'punches',slam:'slam',clap:'clap',car:'thrown cars',dash:'ramming',ice:'freeze',volley:'darts'};
+// the same moves in the words of the green hero
+const JL={...LABEL,punch:'fists',slam:'hammer',clap:'ram',ice:'cage'},JT={beam:'Beams',punch:'Forge',slam:'Hammer',clap:'Ram',car:'a thrown car',ice:'Grab, his cage',volley:'Darts'};
 const TRY={beam:'Beams',punch:'Punch',slam:'Slam',clap:'Clap',car:'a thrown car',ice:'Freeze'};
 const zero=()=>Object.fromEntries(KINDS.map(k=>[k,0]));
 export function createMind(store){
   const M={know:zero(),use:zero(),prof:zero(),worth:{},guard:0,drift:{x:0,y:0,z:0},edge:0,smart:.3,level:1,told:{},fights:0};
-  const load=()=>{const o=store.get('duel.mind',null);Object.assign(M,{prof:zero(),worth:{},guard:0,edge:0,fights:0,drift:{x:0,y:0,z:0}});
+  const key0=()=>(M.jade?'j.':'')+'duel.mind';M.jade=false;M.label=k=>(M.jade?JL:LABEL)[k];M.hero=j=>{M.jade=!!j;load()};
+  const load=()=>{const o=store.get(key0(),null);Object.assign(M,{prof:zero(),worth:{},guard:0,edge:0,fights:0,drift:{x:0,y:0,z:0}});
     if(o&&typeof o==='object'){for(const k of KINDS)M.prof[k]=cl(+(o.prof||{})[k]||0);for(const k in o.worth||{})M.worth[k]=cl(+o.worth[k]||0,0,40);M.guard=cl(+o.guard||0);M.edge=cl(+o.edge||0,-.25,.5);M.fights=+o.fights||0;for(const k of['x','y','z'])M.drift[k]=cl(+(o.drift||{})[k]||0,-9,9)}};
-  const save=()=>{const r=v=>Math.round(v*1000)/1000,m=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,r(v)]));store.set('duel.mind',{prof:m(M.prof),worth:m(M.worth),guard:r(M.guard),edge:r(M.edge),fights:M.fights,drift:m(M.drift)})};
+  const save=()=>{const r=v=>Math.round(v*1000)/1000,m=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,r(v)]));store.set(key0(),{prof:m(M.prof),worth:m(M.worth),guard:r(M.guard),edge:r(M.edge),fights:M.fights,drift:m(M.drift)})};
   load();
   /** a new villain. In the story he is never sharper than `cap` */
   M.begin=(level,cap=1)=>{M.level=level;M.smart=cl(.28+.07*(level-1)+M.edge*.5,.15,cap);const carry=Math.min(.7,.10+.07*(level-1))*(cap<1?.5:1);for(const k of KINDS){M.know[k]=M.prof[k]>.2?Math.min(.6,M.prof[k]*1.2*carry):0;M.use[k]=0}M.told={};return M.best(M.prof)};
@@ -25,7 +28,7 @@ export function createMind(store){
   M.tick=dt=>{for(const k of KINDS)M.know[k]=Math.max(0,M.know[k]-dt*.012)};
   /** kinds he knows by now, and what would still surprise him */
   M.known=()=>KINDS.filter(k=>M.know[k]>.5);
-  M.advice=res=>Object.keys(TRY).filter(k=>(res[k]??1)>.5).sort((a,b)=>M.know[a]-M.know[b]||(a==='beam')-(b==='beam')).slice(0,2).map(k=>TRY[k]).join(' or ');
+  M.advice=res=>Object.keys(M.jade?JT:TRY).filter(k=>(res[k]??1)>.5).sort((a,b)=>M.know[a]-M.know[b]||(a==='beam')-(b==='beam')).slice(0,2).map(k=>(M.jade?JT:TRY)[k]).join(' or ');
   // ---- his own attacks: near and far are two different things
   const key=(id,far)=>id+(far?'+':'');
   M.weight=(id,far)=>{const v=M.worth[key(id,far)];return v===undefined?1.15:lerp(1,cl(.25+v/7,.25,2.6),.35+.65*M.smart)};
@@ -35,5 +38,5 @@ export function createMind(store){
   /** the fight is over: keep what was seen */
   M.end=(won,time,hp)=>{let s=0;for(const k of KINDS)s+=M.use[k];if(s>.05)for(const k of KINDS)M.prof[k]=lerp(M.prof[k],M.use[k]/s,M.fights?.45:.9);M.fights++;
     if(won)M.edge=Math.min(.5,M.edge+(time<50?.07:time<90?.03:0)+(hp>70?.05:hp>40?.02:0));else M.edge=Math.max(-.25,M.edge-.12);save()};
-  M.forget=()=>{store.set('duel.mind',null);load()};
+  M.forget=()=>{store.set(key0(),null);load()};
   return M}
