@@ -40,7 +40,7 @@ h2{font-size:clamp(38px,11.5vh,48px)}
 /* ---- tickets ---- */
 #menu{display:flex;flex-direction:column;justify-content:space-between}
 .tix{display:grid;margin-top:clamp(2px,3vh,8px);gap:clamp(6px,1.9vh,10px);width:min(408px,48vw)}
-.tk{position:relative;display:grid;grid-template-columns:1fr 104px;height:clamp(37px,9.9vh,58px);align-items:center;color:var(--bone);transition:transform .16s ease-out}
+.tk{position:relative;display:grid;grid-template-columns:1fr 104px;height:clamp(54px,16.5vh,76px);align-items:center;color:var(--bone);transition:transform .16s ease-out}
 .tk::before{content:"";position:absolute;inset:0;background:#3a2621;box-shadow:inset 0 0 0 1px rgba(216,140,86,.55);
   -webkit-mask:radial-gradient(circle 8px at calc(100% - 104px) 0,#0000 96%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle 8px at calc(100% - 104px) 100%,#0000 96%,#000) 0 100%/100% 51% no-repeat;
   mask:radial-gradient(circle 8px at calc(100% - 104px) 0,#0000 96%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle 8px at calc(100% - 104px) 100%,#0000 96%,#000) 0 100%/100% 51% no-repeat}
@@ -70,6 +70,22 @@ h2{font-size:clamp(38px,11.5vh,48px)}
 .tk.titan.sel::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='408' height='60' fill='none' stroke='%23b23a10' stroke-width='1.6'%3E%3Cpath d='M299 10l-17 9-10-5-19 14-16-4-14 12-24-2-13 12M253 28l5 13 15 4 6 15M237 24l-8-24M223 36l2 24'/%3E%3C/svg%3E") 100% 50%/auto 100% no-repeat,linear-gradient(90deg,#ffc061,#ff9340 72%,#ffa850);box-shadow:inset 0 0 0 1.5px #ffe0a6}
 .tk.titan.sel .nm span,.tk.titan.sel .st{color:#4d1c0c}.tk.titan.sel .st b{color:#2a0f08}
 
+/* ---- choose a hero ---- */
+#heroes{display:flex;flex-direction:column;justify-content:space-between}
+#hcs{display:grid;gap:clamp(7px,2.2vh,12px);width:min(392px,45vw)}
+.hc{--c:216,140,86;position:relative;display:grid;grid-template-columns:clamp(58px,18vh,82px) 1fr;align-items:center;height:clamp(62px,18.6vh,86px);color:var(--bone);background:linear-gradient(90deg,rgba(var(--c),.30),rgba(var(--c),.07) 62%),rgba(var(--soot),.72);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));transition:transform .16s ease-out}
+.hc.ashgar{--c:255,112,44}.hc.jadrik{--c:52,214,126}
+.hc svg{width:58%;height:auto;justify-self:center;stroke:rgb(var(--c));stroke-width:2.6}
+.hc .nm b{display:block;font:900 clamp(27px,8.6vh,38px)/.95 var(--head)}.hc .nm span{display:block;margin-top:3px;font-size:14.5px;line-height:1.15;color:var(--bone2)}
+.hc.on{transform:translateX(12px);background:linear-gradient(90deg,rgb(var(--c)),rgba(var(--c),.80));color:#1d1110}.hc.on svg{stroke:#1d1110}.hc.on .nm span{color:#2c1a14}
+body[data-source] #ui .hc:focus{outline-offset:-4px;outline-color:var(--bone)}
+#hi{position:absolute;right:var(--R);bottom:var(--B);padding:12px 16px 14px;width:236px}#hi>b{display:none}#hi ul{list-style:none;margin:0 0 11px;padding:0}#hi li{font-size:15.5px;line-height:1.55;color:var(--bone)}#hi .bt{width:100%;justify-content:center;font-size:18px;min-height:48px}
+body[data-hero=jadrik] #hi .bt.main{background:#4fe39a}body[data-hero=ashgar] #hi .bt.main{background:#ff9a52}
+body[data-page=heroes] #shade{background:linear-gradient(90deg,rgba(var(--soot),.86) 0,rgba(var(--soot),.66) 34%,rgba(var(--soot),.12) 54%,rgba(var(--soot),0) 64%)}
+body[data-hero=jadrik] .tk.titan::before{background:linear-gradient(90deg,#0d2a1c 30%,#12613c 78%,#1e9a5e);box-shadow:inset 0 0 0 1.5px #3fd68a}body[data-hero=jadrik] .tk.titan,body[data-hero=jadrik] .tk.titan .st b{color:#d9ffe9}body[data-hero=jadrik] .tk.titan .nm span,body[data-hero=jadrik] .tk.titan .st{color:#aee6c6}
+body[data-hero=jadrik] .tk.titan.sel::before{background:linear-gradient(90deg,#8ff5c0,#46dc93);box-shadow:inset 0 0 0 1.5px #d5ffe8}body[data-hero=jadrik] .tk.titan.sel,body[data-hero=jadrik] .tk.titan.sel .st b{color:#06281a}body[data-hero=jadrik] .tk.titan.sel .nm span,body[data-hero=jadrik] .tk.titan.sel .st{color:#0d4a2e}
+body[data-hero=jadrik] #hud.titan #sp .g path,body[data-hero=jadrik] #cr .hr .fg{stroke:#4fe39a}body[data-hero=jadrik] #cb b,body[data-hero=jadrik] #dm b{color:#8ff5c0}body[data-hero=jadrik] .s6{box-shadow:inset 0 0 0 2.5px #4fe39a}body[data-hero=jadrik] .s0{box-shadow:inset 0 0 0 3px #2fb877,inset 0 0 0 7px rgba(var(--soot),.6),inset 0 0 0 8px rgba(143,245,192,.6)}body[data-hero=jadrik] #cr.hot .tk1{stroke:#7dffbb}body[data-hero=jadrik] #cr.hot .pt{fill:#7dffbb}
+
 /* ---- plain buttons ---- */
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .bt{min-height:44px;padding:0 18px;display:inline-flex;align-items:center;font-size:16px;background:#3a2621;box-shadow:inset 0 0 0 1px rgba(216,140,86,.5)}
@@ -84,7 +100,7 @@ body[data-source] #ui .sr:focus{outline-offset:-3px}
 #turn h2{line-height:1}
 button:active{filter:brightness(1.12)}
 
-@media(max-height:470px){.tk .nm b{font-size:22px}.tk .nm span{font-size:12.5px;margin-top:0}.tk .st{font-size:12px;line-height:1.1}.tk .st b{font-size:19px}.tk .st b.long{font-size:16px}#menu h1{font-size:52px;line-height:.95}.tk{height:39px}}
+@media(max-height:470px){.tk .nm b{font-size:22px}.tk .nm span{font-size:12.5px;margin-top:0}.tk .st{font-size:12px;line-height:1.1}.tk .st b{font-size:19px}.tk .st b.long{font-size:16px}#menu h1{font-size:60px;line-height:.95}}
 /* ---- settings ---- */
 .pagehead{display:flex;align-items:center;gap:16px;height:44px}
 .set{display:grid;grid-auto-flow:column;grid-template:repeat(6,auto)/1fr 1fr;column-gap:20px;width:min(880px,100%);margin-top:clamp(8px,2.6vh,14px)}
@@ -285,11 +301,17 @@ body[data-screen=play][data-source=touch] #touch{display:block}
 
 <div id="ui">
   <div id="shade"></div>
+  <section id="heroes" class="scr" hidden>
+    <h2>Choose your hero</h2>
+    <div id="hcs"></div>
+    <div class="row"><button class="bt" data-nav data-go="settings">Settings</button><button class="bt" data-nav data-go="controls">Controls</button></div>
+    <div id="hi" class="plate"><b></b><ul></ul><button class="bt main" data-nav data-go="menu"></button></div>
+  </section>
   <section id="menu" class="scr" hidden>
     <svg class="cable" id="menucable"><path/><path class="glow"/></svg>
-    <h1>Copperline</h1>
+    <h1>Calder</h1>
     <div class="tix" id="tix"></div>
-    <div class="row"><button class="bt" data-nav data-go="settings">Settings</button><button class="bt" data-nav data-go="controls">Controls</button><button class="bt" data-nav data-go="buttons">Buttons</button></div>
+    <div class="row"><button class="bt" data-nav data-go="heroes">Change hero</button><button class="bt" data-nav data-go="settings">Settings</button><button class="bt" data-nav data-go="buttons">Buttons</button></div>
   </section>
   <section id="pause" class="scr" hidden>
     <h2>Paused</h2>

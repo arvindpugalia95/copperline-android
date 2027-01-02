@@ -47,6 +47,10 @@ export const ICONS={
   guard:svg('<path d="M12 3l7.5 3v5.500c0 4.500-3 7.700-7.5 9.500-4.500-1.800-7.500-5-7.500-9.500V6zM12 7v9.500"/>'),
   grab:svg('<path d="M4 12.500l2-4.500h12l2 4.500v4H4zM7 16.500v2M17 16.500v2M8 4.500l4-2.5 4 2.5"/>'),
   throw:svg('<path d="M3 19c3-8 8-11.5 16-11.500M13.5 3l5.5 4.5-4.5 5.500M3 12.500h4M3 7.500h6"/>'),
+  forge:svg('<path d="M12 2.500l6 4v6l-6 9-6-9v-6zM6 6.500l6 3.500 6-3.500M12 10v11.5"/>'),
+  hammer:svg('<path d="M5 4h12v6.500H5zM17 5.500l3.5 1.700-3.5 1.700M11 10.500V21.500M8.5 21.500h5"/>'),
+  ram:svg('<path d="M3 7h9l9.500 5-9.5 5H3zM3 7l3 5-3 5M12 7v10"/>'),
+  darts:svg('<path d="M3 6.500h11M10.500 3.500l4 3-4 3M7.5 12.500h13M17 9.500l4 3-4 3M3 18.500h9M8.5 15.500l4 3-4 3"/>'),
   heavy:svg('<path d="M12 2.500v10M7.5 8.500l4.5 4.5 4.5-4.500M3 16.500l4 1.500M21 16.500l-4 1.500M8 21.500h8"/>')};
 // Slots sit at fixed places (CSS .s0 to .s7) and only their action changes, so the thumb never has to look for them.
 const CTX={
@@ -54,7 +58,9 @@ const CTX={
   air:[['swing','Swing'],['jump','Jump'],['zip','Zip'],['reel','Reel'],['dodge','Dive','dive'],['trick','Trick']],
   fight:[['attack','Attack'],['dodge','Dodge'],['heavy','Heavy'],['swing','Swing'],['jump','Jump'],['zip','Zip']],
   titanAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Slam','slam'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
-  titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],['dodge','Guard','guard'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']]};
+  titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],['dodge','Guard','guard'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
+  tjadeAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Forge','forge'],['heavy','Hammer','hammer'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Darts','darts']],
+  tjadeGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Forge','forge'],['heavy','Ram','ram'],['dodge','Shield','guard'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Darts','darts']]};
 const THROW=['reel','Throw','throw'];
 // Touch look: radians per pixel depend on how fast the finger goes (px per ms, from the event clock, so the frame rate does not matter):
 // a slow finger gets about half the normal angle, a flick up to 1.7 times as much. SMOOTH is the time constant of the light smoothing; no angle is ever lost.
