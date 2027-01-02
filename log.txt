@@ -1,0 +1,36 @@
+01-02 13:06:03.210  6097  6097 I Copperline: page ready
+01-02 13:06:04.795  6097  6097 I Copperline: LOG depth step off 0,0,255,255 0 @4250
+01-02 13:06:05.193  6097  6097 I Copperline: LOG ready @4361
+01-02 13:06:49.548  6097  6097 I Copperline: LOG start free @4361
+01-02 13:06:49.548  6097  6097 I Copperline: LOG hero calder @4361
+01-02 13:06:51.002  6097  6097 I Copperline: LOG quality step 4 @4250
+01-02 13:07:09.908  6097  6097 I Copperline: LOG quality step 5 @4250
+01-02 13:08:50.735  6097  6097 I Copperline: LOG start duel @4361
+01-02 13:08:50.735  6097  6097 I Copperline: LOG hero jadrik @4361
+01-02 13:10:22.536  6097  6097 I Copperline: LOG start story @4361
+01-02 13:10:22.536  6097  6097 I Copperline: LOG hero jadrik @4361
+01-02 13:11:50.344  6097  6097 I Copperline: LOG start titan @4361
+01-02 13:11:50.344  6097  6097 I Copperline: LOG hero ashgar @4361
+01-02 13:06:03.210  6097  6097 I Copperline: page ready
+01-02 13:06:04.795  6097  6097 I Copperline: LOG depth step off 0,0,255,255 0 @4250
+01-02 13:06:05.193  6097  6097 I Copperline: LOG ready @4361
+01-02 13:06:49.548  6097  6097 I Copperline: LOG start free @4361
+01-02 13:06:49.548  6097  6097 I Copperline: LOG hero calder @4361
+01-02 13:06:51.002  6097  6097 I Copperline: LOG quality step 4 @4250
+01-02 13:07:09.908  6097  6097 I Copperline: LOG quality step 5 @4250
+01-02 13:08:50.735  6097  6097 I Copperline: LOG start duel @4361
+01-02 13:08:50.735  6097  6097 I Copperline: LOG hero jadrik @4361
+01-02 13:10:22.536  6097  6097 I Copperline: LOG start story @4361
+01-02 13:10:22.536  6097  6097 I Copperline: LOG hero jadrik @4361
+01-02 13:11:50.344  6097  6097 I Copperline: LOG start titan @4361
+01-02 13:11:50.344  6097  6097 I Copperline: LOG hero ashgar @4361
+01-02 13:13:04.118  6097  6097 I Copperline: controller 1|pad|Xbox Wireless Controller
+01-02 13:13:04.829  6097  6097 I Copperline: LOG pad connected @4214
+01-02 13:13:11.269  6097  6097 I Copperline: pad Xbox Wireless Controller right=AXIS_Z/AXIS_RZ triggers=AXIS_LTRIGGER/AXIS_RTRIGGER
+01-02 13:13:19.921  6097  6097 I Copperline: LOG pad look native @4214
+01-02 13:13:39.687  6097  6097 I Copperline: pad Generic Gamepad right=AXIS_RX/AXIS_RY triggers=AXIS_Z/AXIS_RZ
+01-02 13:13:39.687  6097  6097 I Copperline: pad Generic Gamepad right=AXIS_Z/AXIS_RZ triggers=AXIS_RX/AXIS_RY
+01-02 13:13:47.372  6097  6097 I Copperline: LOG pad look mouse @4214
+01-02 13:14:03.941  6097  6097 I Copperline: controller 2|none|
+01-02 13:14:03.941  6097  6097 I Copperline: pad gone
+01-02 13:14:03.942  6097  6097 I Copperline: pad gone
