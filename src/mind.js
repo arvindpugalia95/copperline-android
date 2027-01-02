@@ -9,7 +9,7 @@ import {cl,lerp} from './util.js';
 export const KINDS=['beam','punch','slam','clap','car','dash','ice','volley'];
 export const LABEL={beam:'beams',punch:'punches',slam:'slam',clap:'clap',car:'thrown cars',dash:'ramming',ice:'freeze',volley:'darts'};
 // the same moves in the words of the green hero
-const JL={...LABEL,punch:'fists',slam:'hammer',clap:'ram',ice:'cage'},JT={beam:'Beams',punch:'Forge',slam:'Hammer',clap:'Ram',car:'a thrown car',ice:'Grab, his cage',volley:'Darts'};
+const JL={...LABEL,beam:'minigun',punch:'fists',slam:'hammer',clap:'saw and ship',ice:'grip',volley:'rockets'},JT={beam:'the Minigun',punch:'Fist',slam:'Grab, his hand',clap:'the Ship or the Saw',car:'a thrown car',ice:'the Cage',volley:'Rockets'};
 const TRY={beam:'Beams',punch:'Punch',slam:'Slam',clap:'Clap',car:'a thrown car',ice:'Freeze'};
 const zero=()=>Object.fromEntries(KINDS.map(k=>[k,0]));
 export function createMind(store){

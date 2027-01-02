@@ -26,7 +26,7 @@ export function createTitanPlayer(city,W){ // W: world hooks {smash,shock,punch,
     else if(S.mode==='slam'){v.y=damp(v.y,-96,7,dt);{const e=W.lockPos();if(e){const T0=Math.max(.08,(p.y-S.floorY-TH)/90);v.x=damp(v.x,cl((e.x-p.x)/T0,-60,60),12,dt);v.z=damp(v.z,cl((e.z-p.z)/T0,-60,60),12,dt)}else{v.x=damp(v.x,S.aim.x*16,3,dt);v.z=damp(v.z,S.aim.z*16,3,dt)}}move(dt)}
     else{ // in the air
       S.boostLock=Math.max(0,(S.boostLock||0)-dt);const boost=can&&I.swing;S.boostT=boost?S.boostT+dt:0;
-      if(boost){S.mode='boost';a.copy(fly);const hi=1+5.5*smooth(260,1700,p.y),top=hi*lerp(48,100,smooth(.4,heavy?3.6:2.6,S.boostT))*(S.carry?.7:1)*slow*(1-cl(v.y/Math.max(20,v.length()),-1,1)*(heavy?.22:.12));a.addScaledVector(b.set(-Math.cos(cy),0,Math.sin(cy)),I.mx*.55);if(I.jump)a.y+=.5;if(pad?I.sink:I.dive)a.y-=.5;a.normalize();const s=v.length();
+      if(boost){S.mode='boost';a.copy(fly);const hi=(S.jet?1.3:1)*(1+5.5*smooth(260,1700,p.y)),top=hi*lerp(48,100,smooth(.4,heavy?3.6:2.6,S.boostT))*(S.carry?.7:1)*slow*(1-cl(v.y/Math.max(20,v.length()),-1,1)*(heavy?.22:.12));a.addScaledVector(b.set(-Math.cos(cy),0,Math.sin(cy)),I.mx*.55);if(I.jump)a.y+=.5;if(pad?I.sink:I.dive)a.y-=.5;a.normalize();const s=v.length();
         if(s>6){d.copy(v).divideScalar(s);const an=Math.acos(cl(d.dot(a),-1,1)),r=lerp(heavy?3.6:5.2,heavy?1.45:2.2,cl(s/90))*dt;if(an>1e-4){d.lerp(a,Math.min(1,r/an)).normalize()}}else d.copy(a);const ns=s<top?Math.min(top,s+hi*(s<48?(heavy?85:150):heavy?20:34)*dt):damp(s,top,1.2,dt);v.copy(d).multiplyScalar(ns);if(ns>82&&!S.sonic){S.sonic=true;W.sonic(p,d)}if(ns<60)S.sonic=false}
       else if(S.flung&&!S.dead){S.mode='hover';S.sonic=false;const q=Math.exp(-.55*dt);v.x*=q;v.z*=q;v.y=v.y*q-15*dt;if(S.speed>16)W.flying(dt)}
       else{S.mode='hover';S.sonic=false;const sp=slow*lerp(22,46,rush)*(1-.6*S.guard)*(1+2*smooth(400,2500,p.y)),cp_=Math.asin(cl(fly.y,-1,1)),pt=pad?Math.sign(cp_)*Math.max(0,Math.abs(cp_)-.2)*1.25:0,vy=(I.jump&&can?17:0)-((pad?I.sink:I.dive)&&can?20:0)+Math.sin(cl(pt,-1.4,1.4))*I.my*sp;   // on a controller he flies where he looks
@@ -49,7 +49,7 @@ export function createTitanPlayer(city,W){ // W: world hooks {smash,shock,punch,
           else if(c&&c.v>14)W.bump(p,c.v)}
       const g=floor(p.x,p.z,p.y-TH+.7);if(p.y-TH<=g){if(S.mode==='slam'||(S.mode==='boost'&&v.y<-26)){land(g);return}p.y=g+TH;if(v.y<0){const f=-v.y;v.y=0;if(S.mode==='hover'&&!(water(p.x,p.z)&&g===0)){S.mode='ground';S.landT=0;S.landV=f;W.land(p,f)}else if(S.mode==='boost')W.scrape(p)}}}}
   function land(g){const p=S.pos;p.y=g+TH;const f=Math.max(40,-S.vel.y);S.mode='ground';S.landT=0;S.landV=f;S.vel.set(0,0,0);lock=.38;S.act=null;W.shock(p,f)}
-  function powers(dt,I,can,wx,wz){
+  function powers(dt,I,can,wx,wz){if(W.own&&W.own(dt,I,can))return;
     const beam=can&&I.zip&&!S.hotLock&&!S.breathHold;S.beam=damp(S.beam,beam?1:0,beam?26:18,dt);if(!beam&&S.beam<.02)S.beam=0;S.lvl=cl((S.lvl||0)+(beam?dt/3:-dt*1.6));S.heat=cl(S.heat+(beam?dt/7.5:-dt/2.6));if(S.heat>=1){S.hotLock=true;W.hot()}if(S.hotLock&&S.heat<.3)S.hotLock=false;if(beam)W.beam(dt);
     const br=can&&I.trick&&!beam;S.breath=damp(S.breath,br?1:0,9,dt);if(!br&&S.breath<.03)S.breath=0;if(br)W.breath(dt);
     if(can&&(I.attackP||I.heavyP||I.reelP))buf={k:I.attackP?'p':I.heavyP?'h':'g',t:.25};if(buf&&(buf.t-=dt)<=0)buf=null;
