@@ -17,7 +17,7 @@ with sync_playwright() as p:
   lab=lambda:e("(document.querySelector('.scr:not([hidden]) .sel')||{}).textContent||''")
   st(g);ok(lab().startswith('Free'),'menu first focus '+lab())
   def tap(i):e(f'B({i},1)');r=st(g);e(f'B({i},0)');st(g);return r
-  tap(13);ok(lab().startswith('Dock'),'dpad down '+lab());tap(13);ok(lab().startswith('Drone'),'down2 '+lab());tap(13);ok(lab().startswith('Ashgar'),'down ashgar '+lab());tap(13);ok(lab().startswith('Story'),'down story '+lab());tap(13);ok(lab().startswith('Super'),'down villains '+lab());tap(13);ok(lab()=='Settings','down3 '+lab());tap(15);ok(lab()=='Controls','right '+lab());tap(14);ok(lab()=='Settings','left '+lab())
+  tap(13);ok(lab().startswith('Dock'),'dpad down '+lab());tap(13);ok(lab().startswith('Drone'),'down2 '+lab());tap(13);ok(lab()=='Change hero','down3 '+lab());tap(15);ok(lab()=='Settings','right '+lab());tap(15);ok(lab()=='Buttons','right2 '+lab());tap(14);ok(lab()=='Settings','left '+lab())
   ok(e("document.body.dataset.source")=='pad','source pad');ok(e("getComputedStyle(document.activeElement).outlineStyle")=='solid','focus ring')
   tap(0);ok(e("document.body.dataset.page")=='settings','A opens settings');ok(lab().startswith('Touch camera'),'settings focus '+lab())
   tap(15);ok(abs(e("T.store.get('camSpeed')")-1.1)<1e-6,'slider right');tap(14);tap(14);ok(abs(e("T.store.get('camSpeed')")-.9)<1e-6,'slider left')
@@ -27,7 +27,7 @@ with sync_playwright() as p:
   ok(e("T.log.filter(l=>l[0]=='setting').length")>=6,'setting actions')
   tap(1);ok(e("document.body.dataset.page")=='menu' and lab()=='Settings','B back keeps focus')
   tap(15);tap(0);ok(e("document.body.dataset.page")=='controls','controls open');e("document.querySelectorAll('#tabs button')[2].click()");ok('W A S D'in e("document.querySelector('#cbody').textContent"),'tabs by pad');tap(1)
-  e("G.axes[1]=-1");st(g);ok(lab().startswith('Super'),'stick up '+lab());e("G.axes[1]=1");st(g,60);e("G.axes[1]=0");st(g);tap(12);e("T.store.set('camSpeed',1)")
+  e("G.axes[1]=-1");st(g);ok(lab().startswith('Drone'),'stick up '+lab());e("G.axes[1]=1");st(g,60);e("G.axes[1]=0");st(g);tap(12);e("T.store.set('camSpeed',1)")
   for _ in range(6):
     if lab().startswith('Free'):break
     tap(12)
@@ -73,7 +73,10 @@ with sync_playwright() as p:
   # ---- Ashgar: eight actions on pad, touch and keyboard
   A8=(('swing',None,7,'Boost','Shift'),('zip','zipP',6,'Beams','q'),('jump','jumpP',0,'Fly',' '),('dive','dodgeP',1,'Down','c'),(None,'attackP',2,'Punch','e'),(None,'heavyP',3,'Slam','f'),('trick',None,4,'Freeze','t'),('reel','reelP',5,'Grab','r'))
   g=page(PAD%('standard','[0,0,0,0]',17));e=g.evaluate
-  for _ in range(3):e("B(13,1)");st(g);e("B(13,0)");st(g)
+  # ---- choose a hero: the card under the light is the hero, A goes on to his modes, B comes back
+  H=lambda:e("[document.body.dataset.page,T.hud.who(),document.querySelector('#menu h1').textContent,[...document.querySelectorAll('.tk:not([hidden]) .nm b')].map(b=>b.textContent).join()].join('|')")
+  def tap(i):e(f'B({i},1)');st(g);e(f'B({i},0)');st(g);g.wait_for_timeout(40)
+  e("T.hud.screen('heroes')");ok(H().startswith('heroes|calder'),'heroes first '+H());tap(13);tap(13);ok('|jadrik|Jadrik|Free flight,Story,Super villains'in H(),'down to Jadrik '+H());tap(0);ok(H().startswith('menu|jadrik'),'A to his modes '+H());tap(1);ok(H().startswith('heroes|jadrik'),'B back '+H());tap(15);ok(e("document.querySelector('#heroes .sel').textContent")=='Play as Jadrik','right to Play');tap(0);ok(H().startswith('menu|jadrik'),'Play '+H());tap(1);tap(12);ok('|ashgar|'in H(),'up to Ashgar '+H());tap(0);ok(e("document.querySelectorAll('#menu .tk:not([hidden])').length")==3,'three modes')
   e("B(0,1)");st(g);e("B(0,0)");st(g);g.wait_for_timeout(330);ok(e("T.log.some(l=>l[0]=='start'&&l[1]=='titan')"),'ashgar ticket starts titan');e("T.input.context('titanAir')");st(g,20)
   for h,k,i,_,_2 in A8:
     e(f'B({i},1)');r=st(g);ok((not k or k in r['ev'])and(not h or r[h]),f'titan pad {i}');r=st(g,4);ok(not r['ev']and(not h or r[h]),f'titan pad hold {i} {r["ev"]}');e(f'B({i},0)');r=st(g);ok(not h or not r[h],f'titan pad up {i}')
@@ -94,6 +97,15 @@ with sync_playwright() as p:
     T('touchStart',(2,ex,ey));st(g);T('touchStart',(2,ex,ey),(4,w*.5,130));T('touchMove',(2,ex,ey),(4,w*.5+20,130));st(g);T('touchMove',(2,ex,ey),(4,w*.5+70,130));r=st(g);ok(r['zip']and r['lx']>.1,'two fingers: beams and look');e("window.dispatchEvent(new Event('blur'))");r=st(g,2);ok(not r['zip'],'blur drops beams');T('touchEnd')
     e("T.hud.update({mode:'titan',carry:true})");ok('Throw'in e("[...document.querySelectorAll('.tb')].map(b=>b.textContent)"),'Grab becomes Throw');e("T.hud.update({mode:'titan',carry:false})");ok('Grab'in e("[...document.querySelectorAll('.tb')].map(b=>b.textContent)"),'back to Grab')
     e("T.input.context('titanGround')");st(g,20);v=e("[...document.querySelectorAll('.tb:not(.off)')].map(b=>b.textContent)");ok('Clap'in v and 'Down'not in v and len(v)==8,f'ground {v}')
+  for w,h in((915,412),(800,360)):
+    g=page(None,True,w,h);e=g.evaluate;c=g.context.new_cdp_session(g)
+    def T(t,*pts):c.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':i}for i,x,y in pts]})
+    def tp_(q):x,y=e("q=>{const r=document.querySelector(q).getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]}",q);T('touchStart',(1,x,y));T('touchEnd');g.wait_for_timeout(90)
+    P_=lambda:e("document.body.dataset.page+T.hud.who()")
+    e("T.hud.screen('heroes')");tp_('.hc.jadrik');ok(P_()=='heroesjadrik',f'first touch shows him {P_()}');tp_('.hc.jadrik');ok(P_()=='menujadrik',f'second touch goes on {P_()}');tp_('#menu [data-go=heroes]');ok(P_()=='heroesjadrik','change hero '+P_());tp_('.hc.calder');tp_('#hi button');ok(P_()=='menucalder','play button '+P_())
+    for p_ in('heroes','menu'):
+      e(f"T.hud.screen('{p_}')");q=e("p=>[...document.querySelectorAll('#'+p+' [data-nav]')].filter(x=>!x.hidden).map(x=>{const r=x.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]})",p_);ok(all(a[0]>=0 and a[1]>=0 and a[2]<=w+1 and a[3]<=h+1 for a in q),f'{p_} inside {w}');ok(not any(a[0]<b[2]-1 and b[0]<a[2]-1 and a[1]<b[3]-1 and b[1]<a[3]-1 for i,a in enumerate(q) for b in q[i+1:]),f'{p_} no overlap {w}')
+    e("T.hud.screen('play',{mode:'titan'});T.input.context('tjadeAir')");st(g,20);v=e("[...document.querySelectorAll('.tb:not(.off)')].map(b=>b.textContent).sort().join()");ok(v=='Beams,Boost,Darts,Down,Fly,Forge,Grab,Hammer','jadrik buttons '+v)
   g=page(None,False);e=g.evaluate;e("T.hud.screen('play',{mode:'titan'});T.input.context('titanAir')");st(g,20)
   for h,k,_,t,key in A8:
     g.keyboard.down(key);r=st(g);ok((not k or k in r['ev'])and(not h or r[h]),f'titan key {key}');g.keyboard.up(key);r=st(g);ok(not h or not r[h],f'titan key up {key}')
@@ -135,7 +147,7 @@ with sync_playwright() as p:
   def tap(i):e(f'B({i},1)');st(g);e(f'B({i},0)');st(g)
   names=[]
   for _ in range(12):names.append(lb());tap(13)
-  ok([n[:6]for n in names]==['Touch ','Right ','Right ','Invert','Volume','Music','Graphi','Auto-a','Flight','Suit c','Cape c','Swing '],f'settings order {names}')
+  ok([n[:6]for n in names]==['Touch ','Right ','Right ','Invert','Volume','Music','Graphi','Auto-a','Flight','Ashgar','Ashgar','Swing '],f'settings order {names}')
   tap(12)
   while not lb().startswith('Auto'):tap(12)
   tap(14);ok(e("T.store.get('aim')")==1,'aim light');tap(14);ok(e("T.store.get('aim')")==0,'aim off');tap(13);tap(15);ok(e("T.store.get('fly')")=='heavy','fly heavy');ok(e("JSON.stringify(T.log.filter(l=>l[0]=='setting').map(l=>l.slice(1)))")=='[["aim",1],["aim",0],["fly","heavy"]]','actions')
