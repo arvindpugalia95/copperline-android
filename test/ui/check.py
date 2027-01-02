@@ -105,7 +105,8 @@ with sync_playwright() as p:
     e("T.hud.screen('heroes')");tp_('.hc.jadrik');ok(P_()=='heroesjadrik',f'first touch shows him {P_()}');tp_('.hc.jadrik');ok(P_()=='menujadrik',f'second touch goes on {P_()}');tp_('#menu [data-go=heroes]');ok(P_()=='heroesjadrik','change hero '+P_());tp_('.hc.calder');tp_('#hi button');ok(P_()=='menucalder','play button '+P_())
     for p_ in('heroes','menu'):
       e(f"T.hud.screen('{p_}')");q=e("p=>[...document.querySelectorAll('#'+p+' [data-nav]')].filter(x=>!x.hidden).map(x=>{const r=x.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom]})",p_);ok(all(a[0]>=0 and a[1]>=0 and a[2]<=w+1 and a[3]<=h+1 for a in q),f'{p_} inside {w}');ok(not any(a[0]<b[2]-1 and b[0]<a[2]-1 and a[1]<b[3]-1 and b[1]<a[3]-1 for i,a in enumerate(q) for b in q[i+1:]),f'{p_} no overlap {w}')
-    e("T.hud.screen('play',{mode:'titan'});T.input.context('tjadeAir')");st(g,20);v=e("[...document.querySelectorAll('.tb:not(.off)')].map(b=>b.textContent).sort().join()");ok(v=='Beams,Boost,Darts,Down,Fly,Forge,Grab,Hammer','jadrik buttons '+v)
+    e("T.hud.screen('play',{mode:'titan'});T.input.context('tjadeAir')");st(g,20);v=e("[...document.querySelectorAll('.tb:not(.off)')].map(b=>b.textContent).sort().join()");ok(v=='Down,Fist,Fly,Grab,Jet,Make,Minigun,Rockets','jadrik buttons '+v)
+    e("T.input.context('tjadeMake')");st(g,20);v=e("[...document.querySelectorAll('.tb:not(.off)')].map(b=>b.textContent).sort().join()");ok(v=='Back,Cage,Fly,Giant,Jet,Saw,Ship,Turret','jadrik second hand '+v);ok(e("[...document.querySelectorAll('.tb:not(.off) b')].every(b=>b.scrollWidth<=b.parentNode.clientWidth+2)"),'labels fit')
   g=page(None,False);e=g.evaluate;e("T.hud.screen('play',{mode:'titan'});T.input.context('titanAir')");st(g,20)
   for h,k,_,t,key in A8:
     g.keyboard.down(key);r=st(g);ok((not k or k in r['ev'])and(not h or r[h]),f'titan key {key}');g.keyboard.up(key);r=st(g);ok(not h or not r[h],f'titan key up {key}')
