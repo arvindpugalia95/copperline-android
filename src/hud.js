@@ -28,7 +28,13 @@ export function createStore(prefix='copperline.'){
   return{get(k,d){if(mem.has(k))return mem.get(k);let v=d;try{const s=localStorage.getItem(prefix+k);if(s!==null)v=JSON.parse(s)}catch(_){v=d}mem.set(k,v);return v},
     set(k,v){mem.set(k,v);try{localStorage.setItem(prefix+k,JSON.stringify(v))}catch(_){}}}}
 
-const MODES=[['free','Free swing','The whole city, no clock','Top speed'],['fight','Dock fights','Clear the gangs, wave by wave','Best score'],['chase','Drone chase','Bring down the runaway courier drone','Best time'],['titan','Ashgar','Fly, burn, break the city','Most damage'],['story','Story','Ten missions with Ashgar','Finished'],['duel','Super villains','Eight foes, harder every round','Reached']];
+// The heroes: id, name, what he is, his powers, his sign
+export const HEROES=[
+  ['calder','Calder','Rider of the copper cable',['Swing between towers','Run up walls','Fast fists and kicks'],'<path d="M4 5h40M33 5C35 22 27 34 11 39"/><circle cx="8" cy="41" r="4"/>'],
+  ['ashgar','Ashgar','Fire under bronze skin',['Burning eye beams','Breath of ice','Tears machines apart'],'<circle cx="24" cy="24" r="9"/><path d="M24 3v7M24 38v7M3 24h7M38 24h7M9 9l5 5M34 34l5 5M39 9l-5 5M14 34l-5 5"/>'],
+  ['jadrik','Jadrik','He makes things out of green light',['Fist, blade, saw, hammer','Cage and giant hands','Ram, darts and shield'],'<path d="M24 3l13 11-4 21-9 10-9-10-4-21zM11 14l13 6 13-6M24 20v25M24 20L15 35M24 20l9 15"/>']];
+const OF={calder:['free','fight','chase'],ashgar:['titan','story','duel'],jadrik:['titan','story','duel']};
+const MODES=[['free','Free swing','The whole city, no clock','Top speed'],['fight','Dock fights','Clear the gangs, wave by wave','Best score'],['chase','Drone chase','Bring down the runaway courier drone','Best time'],['titan','Free flight','The whole city is yours to break','Most damage'],['story','Story','Ten missions, one after the other','Finished'],['duel','Super villains','Eight foes, harder every round','Reached']];
 const KEYNAME={RT:'Shift',LT:'Q',A:'Space',B:'C',X:'E',Y:'F',LB:'T',RB:'R',L:'WASD',R:'Mouse',L3:'Shift',R3:'V',Start:'Esc'};
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v;
 const clock=t=>{const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'0':'')+s};
@@ -36,7 +42,7 @@ const clock=t=>{const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+(s<10?'
 export function createHud(store,actions={}){
   const $=id=>document.getElementById(id),body=document.body,q=(e,s)=>e.querySelector(s),mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
   const act=(n,...a)=>actions[n]&&actions[n](...a),src=()=>body.dataset.source||'touch',set=k=>store.get(k,DEFAULTS[k]);
-  let cur='loading',page='',from='menu',busy=false,mode='';const last={};               // last focused item per page
+  let cur='loading',page='',from='menu',busy=false,mode='',who=store.get('hero','calder');if(!OF[who])who='calder';const last={};               // last focused item per page
 
   /* ---------- glyphs ---------- */
   function rich(el,text,pad){el.textContent='';for(const p of String(text).split(/(\{[^}]+\})/)){if(!p)continue;const m=/^\{(.+)\}$/.exec(p);
@@ -46,13 +52,13 @@ export function createHud(store,actions={}){
     el.appendChild(mk('span','gl'+(/^[ABXY]$/.test(n)&&src()==='pad'?' r':''),n))}}
 
   /* ---------- pages ---------- */
-  const PAGES=['menu','pause','results','settings','controls','loading'];
+  const PAGES=['heroes','menu','pause','results','settings','controls','loading'];
   function show(p){page=p;body.dataset.page=p;for(const n of PAGES)$(n).hidden=n!==p;if(p==='play'||p==='loading'){document.activeElement&&document.activeElement.blur();return}
-    const it=items();if(p==='controls')(hero=mode&&mode!=='titan'?'calder':'ashgar',tab(inp()&&inp().pad.on||src()==='pad'?0:from==='pause'&&mode==='titan'?3:src()==='touch'?1:2));if(p==='menu')cable();select(it.includes(last[p])?last[p]:p==='settings'?it[1]:it[0])}
-  const items=()=>[...$(page).querySelectorAll('[data-nav]')];
-  function select(el){if(!el)return;for(const e of items())e.classList.toggle('sel',e===el);last[page]=el;el.focus({preventScroll:true})}
-  function open(p){from=cur;if(p==='buttons'){show('controls');tab(0);const c=$('cbody').querySelector('.ac');if(c)select(c)}else show(p)}
-  function goBack(){if(wait&&page==='controls'){unwait();return true}if(page==='settings'||page==='controls'){show(from);return true}if(page==='pause'){act('resume');return true}if(page==='results'){act('menu');return true}return false}
+    const it=items();if(p==='controls')(hero=who==='calder'?'calder':'ashgar',tab(inp()&&inp().pad.on||src()==='pad'?0:from==='pause'&&mode==='titan'?3:src()==='touch'?1:2));if(p==='menu'){dress();cable()}if(p==='heroes'){dress();last.heroes=it.find(e=>e._hero===who)}select(it.includes(last[p])?last[p]:p==='settings'?it[1]:it[0])}
+  const items=()=>[...$(page).querySelectorAll('[data-nav]')].filter(e=>!e.hidden);
+  function select(el){if(!el)return;for(const e of items())e.classList.toggle('sel',e===el);last[page]=el;el.focus({preventScroll:true});if(el._hero&&el._hero!==who)pick(el._hero)}
+  function open(p){from=page==='heroes'||page==='menu'?page:cur;if(p==='buttons'){show('controls');tab(0);const c=$('cbody').querySelector('.ac');if(c)select(c)}else show(p)}
+  function goBack(){if(wait&&page==='controls'){unwait();return true}if(page==='settings'||page==='controls'){show(from);return true}if(page==='pause'){act('resume');return true}if(page==='results'){act('menu');return true}if(page==='menu'){show('heroes');return true}return false}
   function move(d){const it=items(),c=it.includes(last[page])?last[page]:it[0];if(!it.length)return;
     if((d==='left'||d==='right')&&c._adj){c._adj(d==='left'?-1:1);act('ui');return}
     if(page==='settings'&&(d==='up'||d==='down')){select(it[(it.indexOf(c)+(d==='up'?-1:1)+it.length)%it.length]);act('ui');return}     // two columns, read one after the other
@@ -62,16 +68,23 @@ export function createHud(store,actions={}){
     if(b&&b!==c){select(b);act('ui')}}
   addEventListener('cl-nav',e=>{if(cur==='play'||cur==='loading'||busy)return;const d=e.detail;if(d==='ok'){const c=last[page];if(c){c._ok?c._ok():c.click()}}else if(d==='back')goBack();else move(d)});
   $('ui').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;if(b.dataset.nav!==undefined)select(b);
-    if(b.dataset.go){act('ui','ok');b.dataset.go==='back'?goBack():open(b.dataset.go)}else if(b.dataset.do){act('ui','ok');act(b.dataset.do)}});
+    if(b.dataset.go){act('ui','ok');b.dataset.go==='back'?goBack():b.dataset.go==='heroes'||b.dataset.go==='menu'?show(b.dataset.go):open(b.dataset.go)}else if(b.dataset.do){act('ui','ok');act(b.dataset.do)}});
   $('pz').addEventListener('click',()=>{if(cur==='play')act('pause')});
+
+  /* ---------- the heroes ---------- */
+  const HC={};for(const[id,name,what,,sign]of HEROES){const b=mk('button','hc '+id);b.dataset.nav='';b._hero=id;b.innerHTML='<svg viewBox="0 0 48 48">'+sign+'</svg>';const n=mk('span','nm');n.append(mk('b','',name),mk('span','',what));b.append(n);let was_='';
+    b.addEventListener('pointerdown',()=>{was_=who});b.addEventListener('click',()=>{if(was_&&was_!==id||who!==id){was_='';pick(id);return}was_='';act('ui','punch');setTimeout(()=>show('menu'),0)});$('hcs').append(b);HC[id]=b}
+  function pick(id){who=id;store.set('hero',id);act('hero',id);dress()}
+  function dress(){const H=HEROES.find(h=>h[0]===who);for(const k in HC)HC[k].classList.toggle('on',k===who);body.dataset.hero=who;q($('hi'),'b').textContent=H[1];q($('hi'),'ul').textContent='';for(const t of H[3])q($('hi'),'ul').append(mk('li','',t));q($('hi'),'button').textContent='Play as '+H[1];q($('menu'),'h1').textContent=H[1];for(const[m]of MODES)tk['$'+m].hidden=!OF[who].includes(m);bests()}
+  const bk=m=>'best.'+(who==='jadrik'?'j.':'')+m;
 
   /* ---------- menu tickets ---------- */
   const tix=$('tix'),tk={};
-  for(const [m,name,what,bl] of MODES){const b=mk('button','tk '+m);b.dataset.nav='';const n=mk('span','nm');n.append(mk('b','',name),mk('span','',what));const s=mk('span','st');s.append(mk('span','',bl),mk('b'));b.append(n,s,mk('i','hole'));tix.append(b);tk[m]=q(s,'b');
+  for(const [m,name,what,bl] of MODES){const b=mk('button','tk '+m);b.dataset.nav='';const n=mk('span','nm');n.append(mk('b','',name),mk('span','',what));const s=mk('span','st');s.append(mk('span','',bl),mk('b'));b.append(n,s,mk('i','hole'));tix.append(b);tk[m]=q(s,'b');tk['$'+m]=b;
     b.addEventListener('click',()=>{if(busy)return;busy=true;select(b);b.classList.add('punch');act('ui','punch');setTimeout(()=>{busy=false;b.classList.remove('punch');act('start',m)},230)})}
-  function bests(){for(const [m] of MODES){const b=store.get('best.'+m,null);tk[m].textContent=b?b.text:'None yet';tk[m].classList.toggle('long',!!b&&b.text.length>8)}}
-  function best(mode,value,text,better='high'){const o=store.get('best.'+mode,null);if(!Number.isFinite(value)||o&&(better==='low'?value>=o.value:value<=o.value))return false;store.set('best.'+mode,{value,text:String(text)});bests();return true}
-  bests();
+  function bests(){for(const [m] of MODES){const b=store.get(bk(m),null);tk[m].textContent=b?b.text:'None yet';tk[m].classList.toggle('long',!!b&&b.text.length>8)}}
+  function best(mode,value,text,better='high'){const o=store.get(bk(mode),null);if(!Number.isFinite(value)||o&&(better==='low'?value>=o.value:value<=o.value))return false;store.set(bk(mode),{value,text:String(text)});bests();return true}
+  dress();
   function cable(){const h=q($('menu'),'h1');const rg=document.createRange();rg.selectNodeContents(h);const r=rg.getBoundingClientRect(),w=innerWidth,y=r.top+r.height*.5,x=r.right+16;
     const d=`M${x} ${y}Q${x+(w-x)*.5} ${y+innerHeight*.2} ${w+4} ${y-r.height*.28}`;for(const p of $('menucable').children)p.setAttribute('d',d);$('menucable').setAttribute('viewBox',`0 0 ${w} ${innerHeight}`)}
   addEventListener('resize',()=>{if(page==='menu')cable();for(const k in was)if(k[0]==='@')delete was[k]});
@@ -97,10 +110,10 @@ export function createHud(store,actions={}){
   slider('volume','Volume',0,1,.05,v=>Math.round(v*100)+'%');
   choice('music','Music',onoff);
   choice('gfx','Graphics',[['auto','Auto'],['low','Low'],['medium','Medium'],['high','High']]);
-  choice('aim','Auto-aim',[[0,'Off'],[1,'Light'],[2,'Strong']],'For Ashgar');
+  choice('aim','Auto-aim',[[0,'Off'],[1,'Light'],[2,'Strong']],'For Ashgar and Jadrik');
   choice('fly','Flight',[['easy','Easy'],['heavy','Heavy']],'Heavy keeps its momentum');
-  choice('suit','Suit colour',[['blue','Blue','#1f4f9c'],['coal','Coal','#33343b'],['wine','Wine','#8a2334'],['moss','Moss','#2c7a4c'],['violet','Violet','#6a45b4'],['bone','Bone','#d9ccb4'],['copper','Copper','#c07a3e']]);
-  choice('cape','Cape colour',[['ash','Ash','#5a6478'],['coal','Coal','#26262c'],['bone','Bone','#dccfb8'],['moss','Moss','#356a48'],['violet','Violet','#58408e'],['copper','Copper','#b0713a']]);
+  choice('suit','Ashgar\'s suit',[['blue','Blue','#1f4f9c'],['coal','Coal','#33343b'],['wine','Wine','#8a2334'],['moss','Moss','#2c7a4c'],['violet','Violet','#6a45b4'],['bone','Bone','#d9ccb4'],['copper','Copper','#c07a3e']]);
+  choice('cape','Ashgar\'s cape',[['ash','Ash','#5a6478'],['coal','Coal','#26262c'],['bone','Bone','#dccfb8'],['moss','Moss','#356a48'],['violet','Violet','#58408e'],['copper','Copper','#b0713a']]);
   choice('flow','Swing style',[[true,'Flowing'],[false,'Simulation']],'Simulation is harder');
 
   /* ---------- controls page ---------- */
@@ -121,7 +134,7 @@ export function createHud(store,actions={}){
     function draw(to){hs.textContent='';as.textContent='';cells=[];
       if(wait){const k=wait,cur=did(k)[0];hs.append(mk('p','ask',name(k)+' should do:'));btn(hs,'Cancel',()=>{stop();draw(k)});let c0=null;
         for(const[a,n]of DOES[hero]){const b=btn(as,'',()=>{I.rebind(hero,a,k);stop();draw(k)},a===cur?'cur':'');b.append(mk('span','',n));if(a===cur)c0=b}select(c0||as.children[0]);return}
-      for(const[h,n]of[['ashgar','Ashgar'],['calder','Calder']]){const b=btn(hs,n,()=>{hero=h;draw()},h===hero?'on':'');if(h===hero&&!to)to=b}
+      for(const[h,n]of[['ashgar','Ashgar, Jadrik'],['calder','Calder']]){const b=btn(hs,n,()=>{hero=h;draw()},h===hero?'on':'');if(h===hero&&!to)to=b}
       for(const k of['A','B','X','Y','LB','RB','LT','RT','L3','R3']){const b=btn(as,'',()=>{wait=k;draw()},'ac');b.append(mk('span','gl'+(/^[ABXY]$/.test(k)?' r':''),name(k)),mk('span','',did(k)[1]));cells.push([k,b]);if(to===k)to=b}
       if(to&&to.nodeType&&!first)select(to)}
     let first=true;unwait=()=>{const k=wait;stop();draw(k)};
@@ -134,10 +147,11 @@ export function createHud(store,actions={}){
   const TOUCH=[['swing','Swing','Hold. Slide on it to look round'],['jump','Jump','In a swing: let go and leap'],['zip','Zip','Fly to the marked point'],['reel','Reel','Hold to shorten the cable'],['dive','Dive','Hold to fall faster'],['trick','Trick','Hold in the air'],['attack','Attack','Tap again for a combo'],['heavy','Heavy','Slow, breaks a guard'],['dodge','Dodge','Tap when the ring closes'],['run','Run','Hold on roofs and streets']];
   const KEYSL=[['W A S D','Move'],['Mouse','Camera'],['Shift, left mouse','Hold to swing, or to run'],['Space','Jump, let go of the cable'],['Q','Zip to the marked point'],['R','Reel in the cable'],['C','Dodge, hold to dive'],['T','Hold for air tricks'],['E','Attack'],['F','Heavy blow'],['V','Reset the camera'],['Esc','Pause']];
   const ASH=[['boost','Boost','Hold to fly fast','RT','Shift'],['beams','Beams','Hold on: they grow and cut houses','LT','Q'],['fly','Fly','Take off, hold to climb','A','Space'],['guard','Guard','Hold to block attacks','B','C'],['down','Down','Hold to sink and land','L3','C'],['punch','Punch','Walls, cars and machines','X','E'],['slam','Slam','In the air: crash down','Y','F'],['clap','Clap','On the ground: thunder clap','Y','F'],['freeze','Freeze','Hold to breathe frost','LB','T'],['grab','Grab','Lift cars and people, tear tanks','RB','R']];
-  const tabs=['Controller','Touch','Keyboard','Ashgar'].map((t,i)=>{const b=mk('button','',t);b.tabIndex=-1;b.addEventListener('click',()=>{tab(i);act('ui')});$('tabs').append(b);return b});let tabI=0;
+  const JAD=[['boost','Boost','Hold to fly fast','RT','Shift'],['beams','Beams','Hold on: they grow and cut houses','LT','Q'],['fly','Fly','Take off, hold to climb','A','Space'],['guard','Shield','Hold to block attacks','B','C'],['down','Down','Hold to sink and land','L3','C'],['forge','Forge','Fist, blade, saw, then a hammer','X','E'],['hammer','Hammer','In the air: come down on it','Y','F'],['ram','Ram','On the ground: clears a street','Y','F'],['darts','Darts','Hold for a stream of darts','LB','T'],['grab','Grab','Lift, tear, or cage a villain','RB','R']];
+  const tabs=['Controller','Touch','Keyboard','Flying'].map((t,i)=>{const b=mk('button','',t);b.tabIndex=-1;b.addEventListener('click',()=>{tab(i);act('ui')});$('tabs').append(b);return b});let tabI=0;
   $('tabs').tabIndex=-1;$('tabs').dataset.nav='';$('tabs')._adj=d=>tab(cl(tabI+d,0,3));$('tabs')._ok=()=>tab((tabI+1)%4);
   function tab(i){tabI=i;tabs.forEach((b,j)=>b.classList.toggle('on',i===j));const c=$('cbody');if(!i){padPage(c);return}
-    if(i===3){c.innerHTML='<div class="keys ash">'+ASH.map(t=>[...t.slice(0,3),onPad(t[3],'ashgar'),t[4]]).map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:6px">${t[1]}</b></span><span>${t[2]}</span><span><i class="gl${t[3].length<2?' r':''}" style="font-style:normal">${t[3]}</i><i class="gl key" style="font-style:normal">${t[4]}</i></span></p>`).join('')+'<p><span>Sticks</span><span>Left stick or D-pad flies, right stick is the camera</span><span></span></p><div class="foot">Tap Boost twice to keep flying fast, press it again to stop.</div><div class="foot">Auto-aim locks on to the person, car or enemy nearest the crosshair. Change it in Settings.</div></div>';return}
+    if(i===3){c.innerHTML='<div class="keys ash">'+(who==='jadrik'?JAD:ASH).map(t=>[...t.slice(0,3),onPad(t[3],'ashgar'),t[4]]).map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:6px">${t[1]}</b></span><span>${t[2]}</span><span><i class="gl${t[3].length<2?' r':''}" style="font-style:normal">${t[3]}</i><i class="gl key" style="font-style:normal">${t[4]}</i></span></p>`).join('')+'<p><span>Sticks</span><span>Left stick or D-pad flies, right stick is the camera</span><span></span></p><div class="foot">Tap Boost twice to keep flying fast, press it again to stop.</div><div class="foot">Auto-aim locks on to the person, car or enemy nearest the crosshair. Change it in Settings.</div></div>';return}
     c.innerHTML='<div class="keys">'+(i===1?TOUCH.map(t=>`<p><span>${ICONS[t[0]]}<b style="font-weight:600;margin-left:8px">${t[1]}</b></span><span>${t[2]}</span></p>`):KEYSL.map(t=>`<p><span>${t[0]}</span><span>${t[1]}</span></p>`)).join('')+'</div>'}
 
   /* ---------- in play: everything below writes to the DOM only when a value really changed ---------- */
@@ -166,7 +180,7 @@ export function createHud(store,actions={}){
     const hp=Math.round(cl(d.hp==null?100:d.hp,0,100));vis('hp',E.hp,d.mode!=='free'||hp<100);if(ch('hp',hp)){E.hpI.style.transform='scaleX('+hp/100+')';E.hp.classList.toggle('low',hp<=30)}
     const ob=d.objective||'';if(ch('ob',ob)){E.obj.hidden=!ob;E.obj.textContent=ob}
     const w=d.wave||0,f=d.foes==null?-1:d.foes;vis('wv',E.wv,w>0);if(w>0&&(ch('w',w)|ch('f',f))){E.wv.textContent='';E.wv.append(mk('b','','Wave '+w));if(f>=0)E.wv.append(mk('span','',f===0?'All down':f+' left'))}
-    const dh=d.droneHp==null?-1:Math.round(cl(d.droneHp)*100);const bs=d.boss||null;vis('dr',E.dr,dh>=0||!!bs);if(ch('bn',bs?bs.name+(bs.froz?'!':''):'')){E.dr.classList.toggle('boss',!!bs);E.drS.textContent=bs?bs.name+(bs.froz?', frozen':''):'Drone'}if(bs){const q=Math.round(bs.hp*200);if(ch('dh',q))E.drI.style.transform='scaleX('+q/200+')';const m=Math.round(bs.arm*50);if(ch('ba',m)){E.drA.hidden=!m;E.drA.style.transform='scaleX('+m/50+')'}const rt=(typeof d.round==='string'?d.round:'Round '+d.round)+(bs.know||'');if(ch('rn',rt))E.drR.textContent=rt}else if(dh>=0&&ch('dh',dh))E.drI.style.transform='scaleX('+dh/100+')';
+    const dh=d.droneHp==null?-1:Math.round(cl(d.droneHp)*100);const bs=d.boss||null;vis('dr',E.dr,dh>=0||!!bs);if(ch('bn',bs?bs.name+(bs.froz?'!':''):'')){E.dr.classList.toggle('boss',!!bs);E.drS.textContent=bs?bs.name+(bs.froz?', '+(bs.word||'frozen'):''):'Drone'}if(bs){const q=Math.round(bs.hp*200);if(ch('dh',q))E.drI.style.transform='scaleX('+q/200+')';const m=Math.round(bs.arm*50);if(ch('ba',m)){E.drA.hidden=!m;E.drA.style.transform='scaleX('+m/50+')'}const rt=(typeof d.round==='string'?d.round:'Round '+d.round)+(bs.know||'');if(ch('rn',rt))E.drR.textContent=rt}else if(dh>=0&&ch('dh',dh))E.drI.style.transform='scaleX('+dh/100+')';
     const sc=T||d.score==null||d.mode==='free'&&!d.score?-1:Math.round(d.score),tm=T||d.time==null||d.mode==='free'?-1:Math.floor(d.time);vis('sc',E.sc,sc>=0||tm>=0);
     if(ch('sc',sc)|ch('tm',tm)){E.sc.textContent='';if(tm>=0){const e=mk('div');e.append(mk('span','','Time'),mk('b','',clock(tm)));E.sc.append(e)}if(sc>=0){const e=mk('div');e.append(mk('span','','Score'),mk('b','',sc.toLocaleString('en')));E.sc.append(e)}}
     const co=d.combo>1?d.combo|0:0;vis('cb',E.cb,co>0);if(co&&ch('co',co)){const up=co>(was.coP||0);was.coP=co;E.cbN.textContent=co;if(up)bump(E.cb)}else if(!co)was.coP=0,was.co=0;
@@ -187,7 +201,7 @@ export function createHud(store,actions={}){
   let hp=['',''];function hint(p='',t=p){hp=[p,t];const e=$('ht'),tx=src()==='touch'?t:p;if(tx)rich(e,tx,src()!=='touch');e.classList.toggle('on',!!tx)}
   function flash(k){const e=$('fl');e.className=k;if(flashA)flashA.cancel();flashA=e.animate([{opacity:1},{opacity:0}],{duration:k==='hurt'?420:360,easing:'ease-out'})}
 
-  function results(d={}){const s=$('results'),r=q(s,'.rt');q(s,'h2').textContent=d.title||(d.win===false?d.mode==='titan'?'Ashgar falls':'Not this time':d.mode==='chase'?'Drone down':d.mode==='fight'?'Docks cleared':d.mode==='titan'?'The city lies open':'Run complete');r.textContent='';
+  function results(d={}){const s=$('results'),r=q(s,'.rt');q(s,'h2').textContent=d.title||(d.win===false?d.mode==='titan'?HEROES.find(h=>h[0]===who)[1]+' falls':'Not this time':d.mode==='chase'?'Drone down':d.mode==='fight'?'Docks cleared':d.mode==='titan'?'The city lies open':'Run complete');r.textContent='';
     for(const o of d.rows||[]){const e=mk('div');e.append(mk('span','',o.label),mk('b','',o.value));r.append(e)}
     if(d.best&&best(d.mode,d.best.value,d.best.text,d.best.better))r.append(mk('div','best','New best'));r.classList.toggle('many',r.children.length>4);{const b=s.querySelector('[data-do=first]');const fb=d.mode==='duel'||d.mode==='story';b.hidden=!fb;b.textContent=d.mode==='story'?'From mission 1':'From round 1';if(fb)b.setAttribute('data-nav','');else b.removeAttribute('data-nav')}r.hidden=!r.children.length}
   function screen(n,d){busy=false;if(d&&d.mode&&d.mode!==mode){mode=d.mode;glyphs()}const p=cur;cur=n;body.dataset.screen=n;
@@ -200,4 +214,4 @@ export function createHud(store,actions={}){
   function strip(t,s,btn,ms=4200){q(pn,'b').textContent=t;q(pn,'span').textContent=s||'';const o=pn.querySelector('button');if(o)o.remove();if(btn){const b=mk('button','btn',btn);b.addEventListener('click',()=>{pn.hidden=true;act('padsetup')});pn.append(b)}pn.hidden=false;pn.animate&&pn.animate([{transform:'translate(-50%,-120%)'},{transform:'translate(-50%,0)'}],{duration:260,easing:'cubic-bezier(.2,.9,.3,1)'});clearTimeout(pnT);pnT=setTimeout(()=>{pn.hidden=true},ms)}
   addEventListener('cl-pad',e=>{const d=e.detail;act('ui');if(d.kind==='touch')strip('Controller is acting as a touch screen',d.by===2?'Another app or game mode does this. Set it up here instead.':'Set it up once and it works.','Set up',30000);else if(d.kind==='other')strip(d.name,'Connected, but not as a game controller.','Set up',12000);else if(d.on)strip('Controller connected',d.name);else strip('Controller disconnected','Touch controls are back')});
   glyphs();
-  return{strip,screen,update,toast,hint,flash,best,back:goBack,get current(){return cur}}}
+  return{who:()=>who,strip,screen,update,toast,hint,flash,best,back:goBack,get current(){return cur}}}
