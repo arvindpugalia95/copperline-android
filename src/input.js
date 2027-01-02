@@ -48,9 +48,15 @@ export const ICONS={
   grab:svg('<path d="M4 12.500l2-4.500h12l2 4.500v4H4zM7 16.500v2M17 16.500v2M8 4.500l4-2.5 4 2.5"/>'),
   throw:svg('<path d="M3 19c3-8 8-11.5 16-11.500M13.5 3l5.5 4.5-4.5 5.500M3 12.500h4M3 7.500h6"/>'),
   forge:svg('<path d="M12 2.500l6 4v6l-6 9-6-9v-6zM6 6.500l6 3.500 6-3.500M12 10v11.5"/>'),
-  hammer:svg('<path d="M5 4h12v6.500H5zM17 5.500l3.5 1.700-3.5 1.700M11 10.500V21.500M8.5 21.500h5"/>'),
-  ram:svg('<path d="M3 7h9l9.500 5-9.5 5H3zM3 7l3 5-3 5M12 7v10"/>'),
-  darts:svg('<path d="M3 6.500h11M10.500 3.500l4 3-4 3M7.5 12.500h13M17 9.500l4 3-4 3M3 18.500h9M8.5 15.500l4 3-4 3"/>'),
+jet:svg('<path d="M12 2.500l2 7 7.500 6v2.500L14 16v3l2.500 2.500h-9L10 19v-3l-7.5 2v-2.500l7.500-6z"/>'),
+  rockets:svg('<path d="M12 3c2.500 2.500 3 5 3 8v5H9v-5c0-3 .5-5.500 3-8zM9 12l-3 3.500V18h3M15 12l3 3.500V18h-3M12 19v3"/>'),
+  minigun:svg('<path d="M3 8h6v8H3zM9 9.500h12M9 12h12M9 14.500h12M18 8.500v7M5 16v4"/>'),
+  hand:svg('<path d="M7 12V6.500M10.500 11V4M14 11V4.500M17.500 12.500V7M7 12l-2.500-1.500L8 19c1 1.700 2 2.500 4.500 2.500 3.500 0 5-2.500 5-6v-3"/>'),
+  turret:svg('<path d="M4 8h9v6H4zM13 9.500h8M13 12.500h8M8.500 14v3M4 21.500l4.500-4.500 4.500 4.500"/>'),
+  giant:svg('<path d="M9.500 3h5v4.500h-5zM6 9.500h12l-1.500 7h-9zM6 9.500L3 16M18 9.500l3 6.500M9.500 16.500L9 21.500M14.500 16.500l.5 5"/>'),
+  ship:svg('<path d="M3 13h18l-4 7H7zM7 13V8h7l3 5M10.500 8V3.500"/>'),
+  cage:svg('<path d="M12 2.500v3M5 20.500V10c0-3 3-4.500 7-4.500s7 1.500 7 4.500v10.500zM9.500 6v14.500M14.500 6v14.500"/>'),
+  saw:svg('<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.8"/><path d="M12 6l2-3.500M17.200 9l4 .3M17.200 15l2 3.500M12 18l-2 3.500M6.800 15l-4-.3M6.800 9l-2-3.500"/>'),
   heavy:svg('<path d="M12 2.500v10M7.5 8.500l4.5 4.5 4.5-4.500M3 16.500l4 1.500M21 16.500l-4 1.500M8 21.500h8"/>')};
 // Slots sit at fixed places (CSS .s0 to .s7) and only their action changes, so the thumb never has to look for them.
 const CTX={
@@ -59,8 +65,9 @@ const CTX={
   fight:[['attack','Attack'],['dodge','Dodge'],['heavy','Heavy'],['swing','Swing'],['jump','Jump'],['zip','Zip']],
   titanAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Slam','slam'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
   titanGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Punch','punch'],['heavy','Clap','clap'],['dodge','Guard','guard'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Freeze','freeze']],
-  tjadeAir:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Forge','forge'],['heavy','Hammer','hammer'],['dodge','Down','down'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Darts','darts']],
-  tjadeGround:[['swing','Boost','boost'],['jump','Fly','fly'],['attack','Forge','forge'],['heavy','Ram','ram'],['dodge','Shield','guard'],['reel','Grab','grab'],['zip','Beams','beams'],['trick','Darts','darts']]};
+tjadeAir:[['swing','Jet','jet'],['jump','Fly','fly'],['attack','Fist','punch'],['heavy','Rockets','rockets'],['dodge','Down','down'],['reel','Grab','hand'],['zip','Minigun','minigun'],['trick','Make','forge']],
+  tjadeGround:[['swing','Jet','jet'],['jump','Fly','fly'],['attack','Fist','punch'],['heavy','Rockets','rockets'],['dodge','Shield','guard'],['reel','Grab','hand'],['zip','Minigun','minigun'],['trick','Make','forge']],
+  tjadeMake:[['swing','Jet','jet'],['jump','Fly','fly'],['attack','Turret','turret'],['heavy','Giant','giant'],['dodge','Ship','ship'],['reel','Cage','cage'],['zip','Saw','saw'],['trick','Back','dodge']]};
 const THROW=['reel','Throw','throw'];
 // Touch look: radians per pixel depend on how fast the finger goes (px per ms, from the event clock, so the frame rate does not matter):
 // a slow finger gets about half the normal angle, a flick up to 1.7 times as much. SMOOTH is the time constant of the light smoothing; no angle is ever lost.
