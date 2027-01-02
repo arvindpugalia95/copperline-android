@@ -26,12 +26,22 @@ const SHAPES={
   dart(q){q.prism(4,.01,.10,-.75,-.1);q.prism(4,.10,.01,-.1,.45)},
   dome(q){const g=new T.IcosahedronGeometry(1.5,1),p=g.attributes.position;for(let i=0;i<p.count;i+=3)q.tri(...[0,1,2].map(j=>V().fromBufferAttribute(p,i+j)))},
   cage(q){for(let i=0;i<10;i++){const t=i/10*6.2832;for(const[y,r0,r1]of[[-.72,.62,1],[.0,1,1],[.72,1,.62]]){const h=y===0?.75:.78,r=(r0+r1)/2,tl=y===0?0:Math.atan2(r1-r0,h);q.box(Math.cos(t)*r,y,Math.sin(t)*r,.085,h,.085,{ry:-t,rz:-tl})}}for(const[y,r]of[[-1.08,.62],[-.37,1.02],[.37,1.02],[1.08,.62]])q.prism(12,r,r,-.05,.05,{y,rx:-1.5708,open:true});q.prism(6,.62,.10,0,.28,{y:1.1,rx:-1.5708,open:true})},
+  // six barrels in a cradle, with a drum behind
+  gat(q){for(let i=0;i<6;i++){const t=i/6*6.2832;q.prism(6,.095,.095,.1,2.1,{x:Math.cos(t)*.24,y:Math.sin(t)*.24})}for(const z of[.35,1.15,1.95])q.prism(12,.38,.38,z,z+.12);q.prism(8,.30,.34,-.8,.12);q.box(0,-.38,-.35,.28,.30,.50)},
+  rocket(q){q.prism(8,.16,.16,-.7,.45);q.prism(8,.16,.01,.45,.95);q.prism(8,.10,.16,-.85,-.7);for(let i=0;i<4;i++){const t=i/4*6.2832+.785;q.box(Math.cos(t)*.24,Math.sin(t)*.24,-.58,.30,.03,.34,{rz:t,tx:.5})}},
+  turret(q){q.box(0,.1,-.1,.62,.50,.86,{tx:.8,ty:.7});for(const x of[-.20,.20]){q.prism(6,.085,.085,.2,1.25,{x,y:.12});q.prism(6,.12,.12,1.1,1.28,{x,y:.12})}q.box(0,.48,-.18,.22,.22,.40);q.prism(6,.16,.34,0,.7,{y:-.15,rx:1.5708});q.prism(6,.62,.62,0,.10,{y:-.85,rx:1.5708})},
+  // his jet: a long needle, cranked wings, two fins
+  jet(q){q.prism(6,.42,.46,-1.3,.5,{a:.52});q.prism(6,.46,.02,.5,2.9,{a:.52});for(const s of[1,-1]){const w=s>0?(...v)=>q.quad(...v):(a,b,c,d)=>q.quad(a,d,c,b);for(const y of[.03,-.03]){const a=V(s*.35,y,.75),b=V(s*.35,y,-1.15),c=V(s*2.35,y*.4,-1.35),d=V(s*2.35,y*.4,-.85);y>0?w(a,d,c,b):w(a,b,c,d)}q.box(s*1.25,-.14,-.25,.13,.13,1.1,{tx:.3,ty:.3});const f=s>0?(...v)=>q.quad(...v):(a,b,c,d)=>q.quad(a,d,c,b);f(V(s*.34,.25,-.55),V(s*.34,.25,-1.35),V(s*.74,1.0,-1.55),V(s*.74,1.0,-1.2));f(V(s*.34,.25,-1.35),V(s*.34,.25,-.55),V(s*.74,1.0,-1.2),V(s*.74,1.0,-1.55));q.prism(8,.24,.17,-1.75,-1.3,{x:s*.22})}},
+  // the guardian: chest, head and upper arm; his hands are the big fist
+  gchest(q){q.box(0,.55,0,2.3,1.15,1.25,{tx:.86,ty:.9});q.box(0,-.35,0,1.5,.75,.95);q.box(0,-.95,0,1.05,.5,.7);q.prism(8,.42,.02,-1.2,-3.6,{rx:0});q.prism(6,.55,.06,0,2.6,{y:-1.15,rx:1.5708});for(const s of[1,-1]){q.box(s*1.42,.85,0,.85,.75,1.0,{rz:-s*.25});q.box(s*.55,.62,.66,.75,.55,.18,{tx:.8,ty:.8})}q.prism(6,.28,.28,.60,.80,{y:.05})},
+  ghead(q){q.box(0,.1,0,.72,.85,.80,{tx:.82});q.box(0,.14,.42,.60,.16,.10);q.box(0,.66,-.05,.16,.42,.85,{ty:.5});for(const s of[1,-1])q.box(s*.42,.25,-.05,.14,.6,.45,{rz:-s*.2})},
+  garm(q){q.box(0,0,.55,.52,.52,1.1,{tx:.8,ty:.8});q.prism(8,.38,.38,-.2,.15)},
   prow(q){for(let i=0;i<3;i++)q.prism(10,1.5-.25*i,.9-.28*i,-1.5+1.1*i,-.7+1.1*i,{open:true,a:i*.3})}};
 const VS='attribute vec4 e;varying vec4 vE;varying vec3 n,w,p;void main(){vE=e;p=position;vec4 m=modelMatrix*vec4(position,1.);w=m.xyz;n=mat3(modelMatrix)*normal;gl_Position=projectionMatrix*viewMatrix*m;}';
 const FS='varying vec4 vE;varying vec3 n,w,p;uniform float k,t,s,hot;float h3(vec3 q){q=fract(q*.3183+.1);q*=17.;return fract(q.x*q.y*q.z*(q.x+q.y+q.z));}void main(){float d=min(min(vE.x,vE.y),min(vE.z,vE.w))*s;float c=h3(floor(p*4.5)+.5);if(c>k*1.15+.02)discard;vec3 V_=normalize(cameraPosition-w);float f=pow(1.-abs(dot(normalize(n),V_)),2.);float px=fwidth(d);float ln=smoothstep(.045*min(1.6,s*.6+.5)+px,.0,d),gw=exp(-d*7./max(.6,s*.55)),fl=.5+.5*sin((w.x+w.y*1.7+w.z)*2.6-t*9.);vec3 col=mix(vec3(.004,.105,.035),vec3(.015,.42,.14),f*.7+.30*gw+.25*fl)+vec3(.16,1.25,.48)*ln+vec3(.01,.26,.08)*gw;col*=1.+.9*hot;float a=(.50+.24*f+.50*ln+.18*gw+.06*fl)*smoothstep(0.,.35,k);gl_FragColor=vec4(col,min(1.,a));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}';
 export function createLight(scene){
   const geo={},G=k=>geo[k]||(geo[k]=shape(SHAPES[k])),mk=()=>{const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{k:{value:0},s:{value:1},hot:{value:0},t:U.time},vertexShader:VS,fragmentShader:FS,extensions:{derivatives:true}});m.name='solidLight';const o=new T.Mesh(G('dart'),m);o.frustumCulled=false;o.visible=false;o.renderOrder=5;scene.add(o);return o};
-  const pool=[];for(let i=0;i<22;i++)pool.push({m:mk(),t:0,d:0,upd:null});const kept={},M=new T.Matrix4(),O=V(),UP=V(0,1,0),X=V(1,0,0);let pi=0;
+  const pool=[];for(let i=0;i<56;i++)pool.push({m:mk(),t:0,d:0,upd:null});const kept={},M=new T.Matrix4(),O=V(),UP=V(0,1,0),X=V(1,0,0);let pi=0;
   const L={
     /** turns an object so that its +z looks along d */
     look(o,d,roll=0){M.lookAt(d,O,Math.abs(d.y)>.985?X:UP);o.quaternion.setFromRotationMatrix(M);if(roll)o.rotateZ(roll)},
